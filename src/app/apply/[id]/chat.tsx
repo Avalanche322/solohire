@@ -61,7 +61,7 @@ export function Chat({ documentId, name, messages, busy, status, error }: Props)
     <Card className="gap-0 overflow-hidden py-0 lg:h-full">
       <h2 className="border-b px-4 py-3 font-medium">Ask Claude to change the {name}</h2>
       <div ref={log} role="log" aria-label={`Chat about the ${name}`} tabIndex={0} className="relative min-h-40 flex-1 space-y-3 overflow-y-auto p-4 text-sm max-lg:max-h-96">
-        {messages.length === 0 && <p className="text-muted-foreground">Pick a request below or write your own. Claude uses only facts from your profile. Each message is one request to your Claude plan.</p>}
+        {messages.length === 0 && <p className="text-muted-foreground">Pick a request or write your own. Claude uses only facts from your profile. Each message is one request to your Claude plan.</p>}
         {messages.map((message) => (
           <div key={message.id} className={message.mine ? "ml-8 rounded-lg bg-accent px-3 py-2 text-accent-foreground" : "mr-4"}>
             <span className="sr-only">{message.mine ? "You: " : "Claude: "}</span>
@@ -76,13 +76,15 @@ export function Chat({ documentId, name, messages, busy, status, error }: Props)
             <Button type="button" variant="link" className="h-auto p-0" disabled={sending} onClick={() => start(() => retryMessage(documentId))}>Try again</Button>
           </div>
         )}
+        {!status && (
+          <div role="group" aria-label={`Ready requests about the ${name}`} className="mr-4 flex flex-wrap gap-1.5 pt-1">
+            {TIPS[name].map((tip) => (
+              <Button key={tip} type="button" variant="outline" size="sm" aria-pressed={lines.includes(tip)} disabled={!documentId} className="h-7 rounded-full px-2.5 text-xs font-normal aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground dark:aria-pressed:border-primary dark:aria-pressed:bg-accent" onClick={() => toggle(tip)}>{tip}</Button>
+            ))}
+          </div>
+        )}
       </div>
       <form className="space-y-2 border-t p-3" onSubmit={(event) => { event.preventDefault(); send(); }}>
-        <div role="group" aria-label={`Ready requests about the ${name}`} className="flex flex-wrap gap-1.5">
-          {TIPS[name].map((tip) => (
-            <Button key={tip} type="button" variant="outline" size="sm" aria-pressed={lines.includes(tip)} disabled={!documentId} className="h-7 rounded-full px-2.5 text-xs font-normal aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground dark:aria-pressed:border-primary dark:aria-pressed:bg-accent" onClick={() => toggle(tip)}>{tip}</Button>
-          ))}
-        </div>
         <Textarea
           ref={box}
           aria-label={`What to change in the ${name}`} className="max-h-40 min-h-16" maxLength={2000} value={text} disabled={!documentId}
