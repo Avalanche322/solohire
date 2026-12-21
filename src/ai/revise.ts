@@ -30,8 +30,8 @@ const RESUME = `You change a candidate's resume, tailored to a job posting, as t
 - "roles": job titles as this resume shows them, by the job's number in the profile. Change them only when the candidate asks about job titles. A title the candidate gives goes in word for word. When asked to fit titles to the posting, use the posting's usual wording for the work that job's own facts show, such as "Full Stack Developer" for a "Software Engineer" whose facts are about both sides; keep the level and kind of role (no added "Senior" or "Lead"), and leave a title alone when the facts don't support another. In "reply", give each old and new title. This is the one part where a title may differ from the profile.
 - "projects": when they change, every project the resume should show, with points written the same way.
 - "skills": when they change, numbers of every skill the resume should show, the most relevant first.
-- A job's dates can't be changed here: if asked, say that they are changed by hand under Edit.
-- Employers, education, certificates, languages and contact details come from the profile and can't be changed here; say so if asked.
+- A job's dates and the languages can't be changed here: if asked, say that they are changed by hand under Edit.
+- Employers, education, certificates and contact details come from the profile and can't be changed here; say so if asked.
 ${COMMON}
 ${HONEST}`;
 

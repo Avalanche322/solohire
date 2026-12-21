@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { letterHtml, resumeHtml } from "@/documents/html";
 import { fileName } from "@/documents/load";
 import { printPdf } from "@/documents/pdf";
-import { assembleLetter, assembleResume, emptyJobs, jobNumbers, letterPlain, letterTexts, numberedProfile, resumeSchema, resumeTexts, type ResumeDraft } from "@/domain/document";
+import { assembleLetter, assembleResume, emptyJobs, jobNumbers, languagesOf, languagesText, letterPlain, letterTexts, numberedProfile, resumeSchema, resumeTexts, type ResumeDraft } from "@/domain/document";
 import { checkFacts } from "@/domain/fact-check";
 import { profileSchema } from "@/domain/profile";
 
@@ -107,6 +107,14 @@ describe("a changed job title", () => {
     expect(jobNumbers(profile, dated("2019").experience)).toEqual([0, 1]);
     expect(checkFacts(resumeTexts(dated("2019"), profile), profile, posting)).toEqual([]);
     expect(checkFacts(resumeTexts(dated("2012"), profile), profile, posting)).toMatchObject([{ where: "the dates at Example Pay (Client Co)", found: ["2012"] }]);
+  });
+  it("may have other languages, and one the profile doesn't have is pointed at", () => {
+    const resume = assembleResume(profile, draft());
+    expect(languagesOf("English: C1\n\n  Polish  :B2 \nGerman")).toEqual([{ name: "English", level: "C1" }, { name: "Polish", level: "B2" }, { name: "German", level: "" }]);
+    expect(languagesOf(languagesText(resume.languages))).toEqual(resume.languages);
+    expect(resumeTexts(resume, profile).filter((text) => text.where === "Languages")).toEqual([]);
+    const changed = { ...resume, languages: [...resume.languages, { name: "Klingon", level: "C2" }] };
+    expect(resumeTexts(changed, profile).filter((text) => text.where === "Languages")).toEqual([{ where: "Languages", text: "Klingon: C2" }]);
   });
   it("is told apart by its title or end when the start of one of two at a company changes", () => {
     const job = { location: "", tech: "", bullets: [], company: "Same" };

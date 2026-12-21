@@ -119,6 +119,14 @@ describe("the chat about a resume", () => {
     expect(ai.prompts.at(-1)).toContain("Job 1: Go Developer, Example Pay, 2019 – Present");
   });
 
+  it("keeps languages changed by hand when the chat changes the resume", async () => {
+    const id = await writeResume();
+    const first = (await versions(id))[0].content as Resume;
+    expect(await saveDocument(id, { ...first, languages: [{ name: "English", level: "C2" }, { name: "Polish", level: "B1" }] })).toEqual({ error: null });
+    await ask(id, "Make the summary shorter", { ...SAME, reply: "Done.", summary: "Go engineer." });
+    expect(((await versions(id)).at(-1)!.content as Resume).languages).toEqual([{ name: "English", level: "C2" }, { name: "Polish", level: "B1" }]);
+  });
+
   it("leaves out a point that names no fact of its job, and says so", async () => {
     const id = await writeResume();
     await ask(id, "Add AWS", { ...SAME, reply: "Added it.", experience: [{ job: 1, points: [{ from: [1], text: "Led 4 Go engineers" }, { from: [], text: "Ran AWS" }, { from: [2], text: "Built AWS" }] }], skills: [2, 99] });

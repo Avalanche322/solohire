@@ -117,7 +117,7 @@ Nothing is scored by itself: press "Score this posting", or "Score 20 newest" fo
 
 - Jobs, dates, education and contact details are copied from your profile. Claude writes the headline, the summary, the points under each job and the letter's text, and picks the skills and projects. A resume point that doesn't name facts of the same job is dropped.
 - Job titles start as they are in your profile. You can change one in a resume by hand or in the chat; the profile keeps its own.
-- A job's dates can be changed by hand too, for one resume only.
+- A job's dates and the languages can be changed by hand too, for one resume only.
 - A resume can't be downloaded while one of its jobs has no points.
 - The apply page lists numbers, names and technologies that aren't in your profile. It can't judge what a sentence means, so read the text before you send it.
 - In the chat beside a document you can ask Claude to change it. Parts you don't ask about stay word for word, your own edits included, and new resume points have to name facts of the same job too. Each message is one request to your Claude plan.

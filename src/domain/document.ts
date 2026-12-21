@@ -5,7 +5,7 @@ import { withTech, type ProfileData } from "./profile";
 // What a resume and a letter are made of. Jobs, dates, schools and contact details are
 // copied from the profile by this code; a model only writes the texts around them. Job
 // titles start as the profile's and change only when the user edits or asks for it. Dates
-// change only by hand.
+// and languages change only by hand.
 
 const text = (max: number) => z.string().trim().max(max);
 const bullets = z.array(text(1000)).max(15);
@@ -103,6 +103,15 @@ const contactOf = ({ name, email, phone, location, links }: ProfileData) => ({ n
 export function assembleResume(profile: ProfileData, draft: ResumeDraft): Resume {
   const resume = draftResume(profile, draft);
   return { ...resume, experience: resume.experience.map((job, index) => (job.bullets.length > 0 ? job : { ...job, bullets: profile.experience[index].bullets.filter((fact) => fact.trim()).slice(0, 1) })) };
+}
+
+/** "English: C1" a line; a line without a colon is a language without a level. */
+export const languagesText = (languages: Resume["languages"]): string => languages.map((entry) => [entry.name, entry.level].filter(Boolean).join(": ")).join("\n");
+export function languagesOf(text: string): Resume["languages"] {
+  return text.split("\n").map((line) => {
+    const colon = line.indexOf(":");
+    return colon >= 0 ? { name: line.slice(0, colon).trim(), level: line.slice(colon + 1).trim() } : { name: line.trim(), level: "" };
+  }).filter((entry) => entry.name || entry.level);
 }
 
 /** The resume's jobs that have no points, by name. A resume with any can't be saved by hand or downloaded. */
@@ -213,6 +222,8 @@ export function resumeTexts(resume: Resume, profile: ProfileData): WrittenText[]
     ]),
     ...resume.projects.flatMap((project) => project.bullets.map((text) => ({ where: project.name, text, own: own(profile.projects.find((entry) => entry.name === project.name)) }))),
     ...resume.skills.flatMap((group) => group.skills.map((text) => ({ where: "Skills", text }))),
+    // A language as the profile has it isn't written; one changed by hand is.
+    ...languagesText(resume.languages).split("\n").filter((line) => line && !languagesText(profile.languages).split("\n").includes(line)).map((text) => ({ where: "Languages", text })),
   ];
 }
 export type WrittenText = { where: string; text: string; own?: string };

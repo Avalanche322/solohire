@@ -83,7 +83,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps<"/ap
   const shown = tab === "fit" ? null : tab === "letter" ? letter : resume;
 
   const preview = ({ written }: Loaded) => written && <Preview src={`/documents/${written.document.id}/preview?version=${written.current.id}&theme=${written.document.theme}`} />;
-  const editor = ({ written, busy }: Loaded) => written && <DocumentEditor key={written.current.id} id={written.document.id} initial={written.loaded} busy={busy} jobs={written.loaded.kind === "RESUME" ? jobNumbers(profile, written.loaded.content.experience).map((at) => profile.experience[at] ?? null).map((job) => job && { role: job.role, start: job.start, end: job.end }) : []} />;
+  const editor = ({ written, busy }: Loaded) => written && <DocumentEditor key={written.current.id} id={written.document.id} initial={written.loaded} busy={busy} jobs={written.loaded.kind === "RESUME" ? jobNumbers(profile, written.loaded.content.experience).map((at) => profile.experience[at] ?? null).map((job) => job && { role: job.role, start: job.start, end: job.end }) : []} languages={profile.languages} />;
   const state = ({ kind, name, status, failed, written }: Loaded) => (
     <>
       {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 
-import type { Letter, Resume } from "@/domain/document";
+import { languagesOf, languagesText, type Letter, type Resume } from "@/domain/document";
 import type { Content } from "@/documents/load";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,8 @@ import { unsaved } from "./unsaved";
 /** What the profile says of a job on the resume; null when the profile no longer has it. */
 export type InProfile = { role: string; start: string; end: string } | null;
 
-/** Edits the texts, job titles and dates. Employers and contact details come from the profile and are changed there. `jobs` are the resume's jobs as the profile has them. */
-export function DocumentEditor({ id, initial, busy, jobs }: { id: string; initial: Content; busy: boolean; jobs: InProfile[] }) {
+/** Edits the texts, job titles, dates and languages. Employers and contact details come from the profile and are changed there. `jobs` are the resume's jobs as the profile has them, `languages` the profile's. */
+export function DocumentEditor({ id, initial, busy, jobs, languages }: { id: string; initial: Content; busy: boolean; jobs: InProfile[]; languages: Resume["languages"] }) {
   const [content, setContent] = useState<Resume | Letter>(initial.content);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,13 +47,13 @@ export function DocumentEditor({ id, initial, busy, jobs }: { id: string; initia
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <fieldset disabled={busy || saving} className="space-y-4">
-        {initial.kind === "RESUME" ? <ResumeFields resume={content as Resume} change={change} jobs={jobs} /> : <LetterFields letter={content as Letter} change={change} />}
+        {initial.kind === "RESUME" ? <ResumeFields resume={content as Resume} change={change} jobs={jobs} languages={languages} /> : <LetterFields letter={content as Letter} change={change} />}
         <div className="flex items-center gap-3">
           <Button disabled={!dirty}>{saving ? "Saving…" : "Save as a new version"}</Button>
           <span role="status" className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}>{error ?? (dirty ? "Not saved yet. The preview and PDF show the saved version." : "")}</span>
         </div>
       </fieldset>
-      {initial.kind === "RESUME" && <p className="text-sm text-muted-foreground">Job titles and dates changed here stay in this resume only. Employers and contact details come from your profile: change them there, then write the resume again.</p>}
+      {initial.kind === "RESUME" && <p className="text-sm text-muted-foreground">Job titles, dates and languages changed here stay in this resume only. Employers and contact details come from your profile: change them there, then write the resume again.</p>}
     </form>
   );
 }
@@ -61,7 +61,7 @@ export function DocumentEditor({ id, initial, busy, jobs }: { id: string; initia
 function tidied(resume: Resume): Resume {
   const lines = (bullets: string[]) => bullets.map((line) => line.trim()).filter(Boolean);
   const own = <T extends { bullets: string[] }>(entries: T[]) => entries.map((entry) => ({ ...entry, bullets: lines(entry.bullets) }));
-  return { ...resume, experience: own(resume.experience), projects: own(resume.projects), skills: resume.skills.filter((group) => group.skills.length > 0) };
+  return { ...resume, experience: own(resume.experience), projects: own(resume.projects), skills: resume.skills.filter((group) => group.skills.length > 0), languages: resume.languages.filter((entry) => entry.name) };
 }
 
 /** "Backend: Node.js, NestJS" a line; a line without a colon is a group without a name. */
@@ -74,7 +74,7 @@ function groupsOf(text: string): Resume["skills"] {
   }).filter((group) => group.name || group.skills.length > 0);
 }
 
-function ResumeFields({ resume, change, jobs }: { resume: Resume; change: (part: Partial<Resume>) => void; jobs: InProfile[] }) {
+function ResumeFields({ resume, change, jobs, languages }: { resume: Resume; change: (part: Partial<Resume>) => void; jobs: InProfile[]; languages: Resume["languages"] }) {
   const inProfile = (index: number, key: "role" | "start" | "end") => {
     const own = jobs[index]?.[key];
     return own && own !== resume.experience[index][key] ? `In your profile: ${own}` : undefined;
@@ -103,6 +103,7 @@ function ResumeFields({ resume, change, jobs }: { resume: Resume; change: (part:
         </Field>
       ))}
       <SkillsField groups={resume.skills} change={change} />
+      <LanguagesField languages={resume.languages} own={languages} change={change} />
     </>
   );
 }
@@ -113,6 +114,18 @@ function SkillsField({ groups, change }: { groups: Resume["skills"]; change: (pa
   return (
     <Field label="Skills" hint="A group a line, as “Backend: Node.js, PostgreSQL”. A line without a name and a colon is a group without a name.">
       <Textarea className="min-h-28" value={text} onChange={(event) => { setText(event.target.value); change({ skills: groupsOf(event.target.value) }); }} />
+    </Field>
+  );
+}
+
+/** Edited as text too; the profile's own languages are named when they differ. */
+function LanguagesField({ languages, own, change }: { languages: Resume["languages"]; own: Resume["languages"]; change: (part: Partial<Resume>) => void }) {
+  const [text, setText] = useState(() => languagesText(languages));
+  const profile = languagesText(own);
+  const differs = profile !== languagesText(languagesOf(text));
+  return (
+    <Field label="Languages" hint={`A language a line, as “English: C1”.${differs ? ` In your profile: ${profile ? profile.split("\n").join(", ") : "none"}.` : ""}`}>
+      <Textarea className="min-h-20" value={text} onChange={(event) => { setText(event.target.value); change({ languages: languagesOf(event.target.value) }); }} />
     </Field>
   );
 }
