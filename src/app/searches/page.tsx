@@ -75,7 +75,7 @@ export default async function SearchesPage() {
                     const noKey = locked.includes(source);
                     // The settings only this site uses; what all share is said above.
                     const own = paid
-                      ? ["by job titles", search.maxAgeHours ? `last ${search.maxAgeHours} hours` : "since the last check", regionName(search.country)]
+                      ? ["by job titles", (source === "INDEED" ? search.indeedMaxAgeHours : search.maxAgeHours) ? `last ${source === "INDEED" ? search.indeedMaxAgeHours : search.maxAgeHours} hours` : "since the last check", regionName(search.country)]
                       : [requestsFor(search, source)[0]?.by === "technology" ? `by technologies: ${search.keywords.join(", ")}` : "by job titles", search.experience.map((level) => EXPERIENCE_LABELS[level]).join(", ")];
                     return (
                       <li key={source} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-2.5">

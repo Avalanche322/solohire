@@ -72,8 +72,10 @@ model SavedSearch {
   experience       Experience[]
   cities           String[]
   remoteOnly       Boolean      @default(false)
-  /// LinkedIn and Indeed are asked only for postings this fresh; null: since the last check.
+  /// LinkedIn is asked only for postings this fresh; null: since the last check.
   maxAgeHours      Int?
+  /// The same for Indeed, whose postings reach TheirStack days late, so it looks further back.
+  indeedMaxAgeHours Int?
   /// ISO 3166-1 code in lower case, for LinkedIn and Indeed.
   country          String       @default("pl")
   sources          Source[]

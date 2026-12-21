@@ -59,9 +59,14 @@ export function SearchForm({ search, locked }: { search?: SavedSearch; locked: S
           <legend className="font-medium">Sites</legend>
           <ul className="space-y-2">{PAID.map(site)}</ul>
         </fieldset>
-        <Field label="Posted in the last … hours" hint="24 is a day, 72 three days. With less than 24 some postings are missed. Empty: everything since the last check, a week the first time. Indeed gives only the day.">
-          <Input className="max-w-24" type="number" name="maxAgeHours" min={1} max={720} defaultValue={search ? search.maxAgeHours ?? "" : 24} />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="LinkedIn: posted in the last … hours" hint="24 is a day. With less than 24 some postings are missed. Empty: everything since the last check, a week the first time.">
+            <Input className="max-w-24" type="number" name="maxAgeHours" min={1} max={720} defaultValue={search ? search.maxAgeHours ?? "" : 24} />
+          </Field>
+          <Field label="Indeed: posted in the last … hours" hint="Indeed’s postings reach TheirStack a few days late, so 96, four days, finds what arrived since the last check. It goes by the day, not the hour.">
+            <Input className="max-w-24" type="number" name="indeedMaxAgeHours" min={1} max={720} defaultValue={search ? search.indeedMaxAgeHours ?? "" : 96} />
+          </Field>
+        </div>
         <Field label="Country" hint="Two letters, e.g. pl, ua or de."><Input className="max-w-24" name="country" maxLength={2} defaultValue={search?.country ?? "pl"} /></Field>
       </Section>
       {state && <p role="alert" className="text-sm text-destructive">{state.error}</p>}

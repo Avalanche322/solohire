@@ -94,7 +94,7 @@ A search has job titles and, if you like, technologies. Sites are asked for the 
 | DOU | its RSS feeds | every 4 hours |
 | Djinni | its RSS feeds, and its public search pages for company and salary | every 4 hours |
 | LinkedIn | one request to Apify with all the search's titles, for the last hours the search names; up to 200 postings a check | once a day at an hour set in Settings |
-| Indeed | the same through TheirStack, by day rather than hour; up to 125 postings a check | once a day at the same hour |
+| Indeed | the same through TheirStack, by day rather than hour and with its own age, 4 days by default, as its postings reach TheirStack days late; up to 125 postings a check | once a day at the same hour |
 
 One job posted many times on LinkedIn or Indeed, as companies do for each city, is shown once. A company's postings with the same description but other titles, levels or pay stay separate postings, shown on one card: open it to see them all. Saving or dismissing moves the whole card, and only its newest posting is scored by "Score 20 newest". When a service's monthly quota is used up, its line on the Searches page says so and it goes on after the renewal.
 

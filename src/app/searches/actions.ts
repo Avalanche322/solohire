@@ -17,6 +17,9 @@ const list = (value: string) => [...new Set(value.split(/[,\n]/).map((word) => w
 const words = z.string().max(1000).transform(list);
 /** As many as the user wants. */
 const titles = z.string().transform(list);
+/** Hours as typed: empty is no limit. */
+const hours = z.string().trim().regex(/^\d{0,3}$/, "Give the hours as a whole number, or leave it empty.").transform((value) => (value ? Number(value) : null)).pipe(z.number().min(1, "Give at least 1 hour, or leave it empty.").max(720, "Give at most 720 hours, which is 30 days.").nullable());
+
 const searchSchema = z.object({
   name: z.string().trim().max(80),
   titles: titles.pipe(z.array(z.string().max(80, "Keep each job title under 80 characters, and separate them with commas.")).min(1, "Add at least one job title.")),
@@ -24,7 +27,8 @@ const searchSchema = z.object({
   byTechnology: z.array(z.enum(SEARCHABLE)),
   excludeWords: words.pipe(z.array(z.string().max(60)).max(30)),
   excludeCompanies: words.pipe(z.array(z.string().max(100)).max(50)),
-  maxAgeHours: z.string().trim().regex(/^\d{0,3}$/, "Give the hours as a whole number, or leave it empty.").transform((value) => (value ? Number(value) : null)).pipe(z.number().min(1, "Give at least 1 hour, or leave it empty.").max(720, "Give at most 720 hours, which is 30 days.").nullable()),
+  maxAgeHours: hours,
+  indeedMaxAgeHours: hours,
   cities: words.pipe(z.array(z.string().max(60)).max(20)),
   country: z.string().trim().toLowerCase().regex(/^[a-z]{2}$/, "Use a two-letter country code, such as pl or ua."),
   experience: z.array(z.enum(Experience)),
@@ -39,7 +43,7 @@ export type SearchState = { error: string } | null;
 export async function saveSearch(id: string | null, _: SearchState, form: FormData): Promise<SearchState> {
   const text = (name: string) => String(form.get(name) ?? "");
   const parsed = searchSchema.safeParse({
-    name: text("name"), titles: text("titles"), keywords: text("keywords"), byTechnology: SEARCHABLE.filter((source) => form.get(`askBy.${source}`) === "technology"), excludeWords: text("excludeWords"), excludeCompanies: text("excludeCompanies"), maxAgeHours: text("maxAgeHours"), cities: text("cities"), country: text("country"),
+    name: text("name"), titles: text("titles"), keywords: text("keywords"), byTechnology: SEARCHABLE.filter((source) => form.get(`askBy.${source}`) === "technology"), excludeWords: text("excludeWords"), excludeCompanies: text("excludeCompanies"), maxAgeHours: text("maxAgeHours"), indeedMaxAgeHours: text("indeedMaxAgeHours"), cities: text("cities"), country: text("country"),
     experience: form.getAll("experience"), sources: form.getAll("sources"), remoteOnly: form.get("remoteOnly") === "on",
     languages: form.getAll("languages"), excludeLanguages: form.getAll("excludeLanguages"),
   });

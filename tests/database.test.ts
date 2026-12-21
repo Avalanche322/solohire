@@ -235,6 +235,13 @@ describe("LinkedIn and Indeed", () => {
     expect((await db.sourceRun.findFirst())?.requests).toBe(7);
   });
 
+  it("ask each its own age", async () => {
+    const search = await newSearch({ sources: ["LINKEDIN", "INDEED"], titles: ["frontend"], maxAgeHours: 24, indeedMaxAgeHours: 96 });
+    const asked: { maxAgeHours?: number | null }[] = [];
+    for (const source of ["LINKEDIN", "INDEED"] as const) await collect(search.id, source, async (query) => { asked.push(query); return { postings: [], warnings: [] }; });
+    expect(asked.map((query) => query.maxAgeHours)).toEqual([24, 96]);
+  });
+
   it("knows which postings are here already", async () => {
     const search = await newSearch({ sources: ["INDEED"], titles: ["go"] });
     await collect(search.id, "INDEED", reads(posting({ externalId: "77" })));

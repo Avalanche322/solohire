@@ -69,7 +69,7 @@ export async function collect(searchId: string, source: SearchableSource, read: 
 
   try {
     for (const { keyword, by } of requestsFor(search, source)) {
-      const result = await read({ keyword, by, fits, experience: search.experience, remoteOnly: search.remoteOnly, country: search.country, ...(PAID.includes(source) && { titles: search.titles, excludeWords: search.excludeWords, excludeCompanies: search.excludeCompanies, languages: search.languages, excludeLanguages: search.excludeLanguages, maxAgeHours: search.maxAgeHours }) }, context);
+      const result = await read({ keyword, by, fits, experience: search.experience, remoteOnly: search.remoteOnly, country: search.country, ...(PAID.includes(source) && { titles: search.titles, excludeWords: search.excludeWords, excludeCompanies: search.excludeCompanies, languages: search.languages, excludeLanguages: search.excludeLanguages, maxAgeHours: source === "INDEED" ? search.indeedMaxAgeHours : search.maxAgeHours }) }, context);
       warnings.push(...result.warnings);
       for (const posting of result.postings.filter((entry) => fits(entry.title))) {
         found.add(posting.externalId);
