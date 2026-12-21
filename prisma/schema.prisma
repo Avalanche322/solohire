@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Source {
+  DOU
+  DJINNI
+  LOCAL
+  LINKEDIN
+  INDEED
+  MANUAL
+}
+
+enum Experience {
+  JUNIOR
+  MIDDLE
+  SENIOR
+  LEAD
+}
+
+enum PostingStatus {
+  INBOX
+  SAVED
+  DISMISSED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// The one user's profile: a single row whose `data` is checked by src/domain/profile.ts.
+model Profile {
+  id        Int      @id @default(1)
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@map("profile")
+}
+
+/// A single row whose `data` is checked by src/ai/models.ts.
+model Settings {
+  id   Int  @id @default(1)
+  data Json
+
+  @@map("settings")
+}
+
+model SavedSearch {
+  id               String       @id @default(cuid())
+  name             String
+  /// Job titles: what every posting's title must be one of (none: any), and what a site set to them is asked for.
+  titles           String[]     @default([])
+  /// Technologies, asked for on the sites in `byTechnology`; each one a request of its own.
+  keywords         String[]
+  /// Sites asked for the technologies instead of the titles.
+  byTechnology     Source[]     @default([DJINNI])
+  /// Whole words: a posting with any of them in its title is hidden, and one whose text asks for such a technology (see PostingMention).
+  excludeWords     String[]
+  /// Companies whose postings are hidden, and not asked for where that costs money.
+  excludeCompanies String[]     @default([])
+  /// Posting languages kept (empty: any), as codes from src/sources/language.ts.
+  languages        String[]     @default([])
+  excludeLanguages String[]     @default(["pl"])
+  experience       Experience[]
+  cities           String[]
+  remoteOnly       Boolean      @default(false)
+  /// LinkedIn and Indeed are asked only for postings this fresh; null: since the last check.
+  maxAgeHours      Int?
+  /// ISO 3166-1 code in lower case, for LinkedIn and Indeed.
+  country          String       @default("pl")
+  sources          Source[]
+  enabled          Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  runs             SourceRun[]
+  postings         Posting[]
+
+  @@map("saved_searches")
+}
+
+/// One collection of one source for one search.
+model SourceRun {
+  id         String      @id @default(cuid())
+  searchId   String
+  search     SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  source     Source
+  startedAt  DateTime    @default(now())
+  finishedAt DateTime?
+  ok         Boolean?
+  found      Int         @default(0)
+  added      Int         @default(0)
+  /// What counts against a service's quota: postings for LinkedIn (a start counts as two) and Indeed.
+  requests   Int         @default(0)
+  warning    String?
+  error      String?
+
+  @@index([searchId, source, startedAt])
+  @@index([source, startedAt])
+  @@map("source_runs")
+}
+
+model Posting {
+  id             String           @id @default(cuid())
+  title          String
+  company        String           @default("")
+  place          String           @default("")
+  cities         String[]
+  remote         Boolean?
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String?
+  salaryPeriod   String?
+  /// Worked out by a service rather than stated.
+  salaryApprox   Boolean          @default(false)
+  description    String           @default("")
+  /// False when the source gave only part of the posting.
+  complete       Boolean          @default(true)
+  /// See src/sources/language.ts: null until checked, "" when it can't be told.
+  language       String?
+  postedAt       DateTime?
+  expiresAt      DateTime?
+  status         PostingStatus    @default(INBOX)
+  /// Null until the user opens it: shown as New.
+  seenAt         DateTime?
+  titleKey       String
+  /// The title's words as src/sources/titles.ts spells them; empty until filled in.
+  titleWords     String[]         @default([])
+  companyKey     String
+  /// Shared by a company's postings with one description, also under other titles: the list shows them as one.
+  groupKey       String           @default(cuid())
+  /// The user wants it whatever the left-out words say.
+  keepAnyway     Boolean          @default(false)
+  /// The rules and profile languages `mentions` were worked out with; empty until then.
+  mentionsKey    String           @default("")
+  createdAt      DateTime         @default(now())
+  /// What the posting asks for, read by a model; checked by src/domain/fit.ts.
+  requirements   Json?
+  /// 0 to 100, worked out by src/domain/fit.ts from `scoreLines`.
+  score          Int?
+  scoreLines     Json?
+  /// The parts of the score and any cap: see src/domain/fit.ts.
+  scoreBreakdown Json?
+  /// When the profile was read for this score; older than the profile means out of date.
+  scoredAt       DateTime?
+  scoredBy       String?
+  sources        PostingSource[]
+  searches       SavedSearch[]
+  mentions       PostingMention[]
+  documents      Document[]
+  application    Application?
+
+  @@index([companyKey, titleKey])
+  @@index([groupKey])
+  @@index([status, createdAt])
+  @@map("postings")
+}
+
+/// A technology that searches can leave out, as the posting's text mentions it: see src/sources/left-out.ts.
+/// Kept for every posting, so changing a search's words needs no new reading.
+model PostingMention {
+  postingId  String
+  posting    Posting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  technology String
+  /// The job needs it, so a search that leaves it out hides the posting.
+  hides      Boolean
+  reason     String
+  line       String
+
+  @@id([postingId, technology])
+  @@map("posting_mentions")
+}
+
+/// Where a posting was found; one posting may be on several sites.
+model PostingSource {
+  id         String   @id @default(cuid())
+  postingId  String
+  posting    Posting  @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  source     Source
+  externalId String
+  url        String
+  firstSeen  DateTime @default(now())
+  lastSeen   DateTime @default(now())
+
+  @@unique([source, externalId])
+  @@index([postingId])
+  @@map("posting_sources")
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SENT
+  SCREENING
+  INTERVIEW
+  OFFER
+  ACCEPTED
+  REJECTED
+}
+
+/// The user's application to one posting.
+model Application {
+  id         String             @id @default(cuid())
+  postingId  String             @unique
+  posting    Posting            @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  /// The status of the newest event.
+  status     ApplicationStatus  @default(DRAFT)
+  notes      String             @default("")
+  remindOn   DateTime?          @db.Date
+  remindText String             @default("")
+  createdAt  DateTime           @default(now())
+  events     ApplicationEvent[]
+
+  @@index([status])
+  @@map("applications")
+}
+
+/// One step of an application, newest last by `createdAt`; `on` is the day it happened.
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status        ApplicationStatus
+  on            DateTime          @db.Date
+  note          String            @default("")
+  /// For SENT: the versions of the resume and letter that were current then.
+  versionIds    String[]
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
+}
+
+enum DocumentKind {
+  RESUME
+  LETTER
+}
+
+enum VersionOrigin {
+  WRITTEN
+  EDITED
+  RESTORED
+  /// Changed by Claude on a request in the document's chat.
+  CHAT
+}
+
+enum MessageRole {
+  USER
+  CLAUDE
+}
+
+/// A resume or a letter for one posting. The newest version is the current one.
+model Document {
+  id        String            @id @default(cuid())
+  postingId String
+  posting   Posting           @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  kind      DocumentKind
+  theme     String            @default("modern")
+  createdAt DateTime          @default(now())
+  versions  DocumentVersion[]
+  messages  DocumentMessage[]
+
+  @@unique([postingId, kind])
+  @@map("documents")
+}
+
+/// Never changed once written; `content` is checked by src/domain/document.ts.
+model DocumentVersion {
+  id         String        @id @default(cuid())
+  documentId String
+  document   Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    Json
+  origin     VersionOrigin
+  createdAt  DateTime      @default(now())
+
+  @@index([documentId, createdAt])
+  @@map("document_versions")
+}
+
+/// The chat about a document: what the user asked to change, and Claude's answers.
+model DocumentMessage {
+  id         String      @id @default(cuid())
+  documentId String
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  role       MessageRole
+  text       String
+  /// The version an answer made; null when nothing changed.
+  versionId  String?
+  createdAt  DateTime    @default(now())
+
+  @@index([documentId, createdAt])
+  @@map("document_messages")
+}
+
+model Job {
+  id         String    @id @default(cuid())
+  type       String
+  /// Jobs of one lane run one at a time.
+  lane       String
+  /// At most one waiting or running job has this key.
+  key        String?
+  payload    Json
+  status     JobStatus @default(QUEUED)
+  result     Json?
+  error      String?
+  createdAt  DateTime  @default(now())
+  /// A waiting job isn't started before this, e.g. until the Claude plan's limit resets.
+  notBefore  DateTime?
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([key, status])
+  @@map("jobs")
+}
