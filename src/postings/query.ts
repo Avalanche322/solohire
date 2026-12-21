@@ -12,6 +12,7 @@ import { technologyOf } from "@/sources/left-out";
 import { cityKeys } from "@/sources/text";
 import { leftOut } from "@/sources/titles";
 
+import { DEFAULT_DAYS } from "./defaults";
 import { notesFor } from "./left-out";
 
 // The Jobs list. A search's fine filters (words to leave out, cities, remote
@@ -22,15 +23,19 @@ const one = (value: unknown) => {
   const first: unknown = Array.isArray(value) ? value[0] : value;
   return first === "any" ? undefined : first;
 };
+/** A filter that may be given many times, such as `source=DOU&source=DJINNI`; unknown values are dropped. */
+const many = <T extends string>(values: readonly T[]) =>
+  z.preprocess((value) => (Array.isArray(value) ? value : value === undefined ? [] : [value]).filter((entry): entry is T => values.includes(entry as T)), z.array(z.enum(values as [T, ...T[]])));
+
 export const filtersSchema = z.object({
   id: z.preprocess(one, z.string().max(40).optional()).catch(undefined),
   q: z.preprocess(one, z.string().trim().max(100).default("")).catch(""),
   status: z.preprocess(one, z.enum([...Object.values(PostingStatus), "LEFT_OUT"]).default("INBOX")).catch("INBOX"),
-  source: z.preprocess(one, z.enum(Source).optional()).catch(undefined),
+  source: many(Object.values(Source)).catch([]),
   search: z.preprocess(one, z.string().max(40).optional()).catch(undefined),
   remote: z.preprocess(one, z.literal("1").optional()).catch(undefined),
   fresh: z.preprocess(one, z.literal("1").optional()).catch(undefined),
-  days: z.preprocess(one, z.enum(["1", "7", "30", "90"]).optional()).catch(undefined),
+  days: z.preprocess(one, z.enum(["1", "7", "30", "90", "all"]).default(DEFAULT_DAYS)).catch(DEFAULT_DAYS),
   sort: z.preprocess(one, z.literal("fit").optional()).catch(undefined),
   show: z.preprocess(one, z.coerce.number().int().min(50).max(2000).default(50)).catch(50),
 });
@@ -134,12 +139,12 @@ async function whereFor(filters: Filters) {
     AND: [
       scope,
       filters.q ? { OR: (["title", "company", "description"] as const).map((field) => ({ [field]: { contains: filters.q, mode: "insensitive" } })) } : {},
-      filters.source ? { sources: { some: { source: filters.source } } } : {},
+      filters.source.length > 0 ? { sources: { some: { source: { in: filters.source } } } } : {},
       filters.remote ? { remote: true } : {},
       filters.fresh ? { seenAt: null } : {},
       // A closed posting leaves the inbox; one saved or applied to stays where it is.
       status === "INBOX" ? { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } : {},
-      filters.days === "1" ? postedLately() : postedSince(periodStart(filters.days ?? "all")),
+      filters.days === "1" ? postedLately() : postedSince(periodStart(filters.days)),
     ],
   };
   return { searches, where };

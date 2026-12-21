@@ -112,7 +112,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           <CardHeader className="gap-1 px-5">
             <CardTitle><h2>Suggested</h2></CardTitle>
             <CardDescription>{suggested.total} new {suggested.total === 1 ? "position" : "positions"} in your inbox</CardDescription>
-            {suggested.total > 0 && <CardAction><Button asChild variant="outline" size="sm"><Link href={`/jobs?sort=fit${period === "all" ? "" : `&days=${period}`}`}>See all</Link></Button></CardAction>}
+            {suggested.total > 0 && <CardAction><Button asChild variant="outline" size="sm"><Link href={`/jobs?sort=fit&days=${period}`}>See all</Link></Button></CardAction>}
           </CardHeader>
           <CardContent className="px-5">
             {suggested.total === 0 ? <p className="text-sm text-muted-foreground">Nothing new in this period.</p> : (
