@@ -12,7 +12,7 @@ import { defineJob, enqueue } from "@/jobs/queue";
 import { AI_LANE, modelSchema } from "./models";
 import type { AiProvider } from "./provider";
 import { loadSettings, providerFor } from "./settings";
-import { HONEST, request, type ForPosting } from "./write";
+import { HONEST, TECH_ONCE, request, type ForPosting } from "./write";
 
 // Changing a document on the user's request in its chat, from the profile's facts only.
 
@@ -43,6 +43,7 @@ const LETTER = `You change the body of a candidate's cover letter for a job post
 ${COMMON}
 ${HONEST}`;
 
+${TECH_ONCE} This holds for the points you write; ones the request doesn't touch stay as they are.
 type Message = { role: "USER" | "CLAUDE"; text: string };
 
 /** Without the contact details: a model doesn't need them. */

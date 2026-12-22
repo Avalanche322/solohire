@@ -6,7 +6,7 @@ import { fileName } from "@/documents/load";
 import { printPdf } from "@/documents/pdf";
 import { assembleLetter, assembleResume, emptyJobs, jobNumbers, languagesOf, languagesText, letterPlain, letterTexts, numberedProfile, resumeSchema, resumeTexts, type ResumeDraft } from "@/domain/document";
 import { checkFacts } from "@/domain/fact-check";
-import { profileSchema } from "@/domain/profile";
+import { profileSchema, techOnce } from "@/domain/profile";
 
 const profile = profileSchema.parse({
   name: "Olena Testova", headline: "Senior Backend Engineer", email: "olena@example.com", phone: "+48 600 000 000", location: "Wrocław, Poland",
@@ -45,6 +45,15 @@ describe("putting a resume together", () => {
     expect(html).toContain('<p class="contact">Wrocław, Poland, +48 600 000 000, <a href="mailto:olena@example.com">');
   });
 
+  it("names each technology of a job once, also in a resume written before", () => {
+    const doubled = "TypeScript, React, Redux, typescript, Redis (7, cluster), MUI";
+    const once = "TypeScript, React, Redux, Redis (7, cluster), MUI";
+    expect([techOnce(doubled), techOnce("Go,  Kafka"), techOnce("")]).toEqual([once, "Go,  Kafka", ""]);
+    const own = profileSchema.parse({ ...profile, experience: [{ ...profile.experience[0], tech: doubled }, profile.experience[1]] });
+    expect(own.experience[0].tech).toBe(once);
+    const written = assembleResume(profile, draft());
+    expect(resumeSchema.parse({ ...written, experience: [{ ...written.experience[0], tech: doubled }] }).experience[0].tech).toBe(once);
+  });
   it("gives a project its link and its technologies on lines of their own", () => {
     const old = { name: "Tiny Queue", url: "https://github.com/olena/queue", bullets: ["Tech: Go, Redis (7.2).", "Wrote a job queue in Go"] };
     const own = profileSchema.parse({ ...profile, projects: [old, { name: "Site", url: "olena.dev", tech: "Astro", bullets: ["Tech: kept as it is"] }] });

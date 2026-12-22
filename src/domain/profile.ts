@@ -12,6 +12,13 @@ const bullets = z.array(z.string().trim().max(1000)).max(30).default([]);
 
 const skill = z.string().trim().max(80);
 
+/** "React, Redux, react" as "React, Redux": each technology once, as first written. A comma in brackets parts nothing. */
+export function techOnce(text: string): string {
+  const all = text.split(/,(?![^()]*\))/).map((name) => name.trim()).filter(Boolean);
+  const once = all.filter((name, index) => all.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index);
+  return once.length === all.length ? text : once.join(", ");
+}
+
 /** A project from before it had "tech" may list its technologies as a point, "Tech: …": they move to their own line. */
 export function withTech(project: unknown): unknown {
   if (!project || typeof project !== "object" || !("bullets" in project) || !Array.isArray(project.bullets) || ("tech" in project && project.tech)) return project;
@@ -55,6 +62,8 @@ export const profileShape = z.object({
 /** Also gives `skills`, every skill once in the groups' order, for whatever doesn't need the groups. */
 export const profileSchema = z.preprocess(withGroups, profileShape).transform((profile) => ({
   ...profile,
+  experience: profile.experience.map((job) => ({ ...job, tech: techOnce(job.tech) })),
+  projects: profile.projects.map((project) => ({ ...project, tech: techOnce(project.tech) })),
   skillGroups: profile.skillGroups.map((group) => ({ ...group, skills: [...new Set(group.skills.filter(Boolean))] })).filter((group) => group.skills.length > 0 || group.name),
   skills: [...new Set(profile.skillGroups.flatMap((group) => group.skills).filter(Boolean))],
 }));

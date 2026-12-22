@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { withTech, type ProfileData } from "./profile";
+import { techOnce, withTech, type ProfileData } from "./profile";
 
 // What a resume and a letter are made of. Jobs, dates, schools and contact details are
 // copied from the profile by this code; a model only writes the texts around them. Job
@@ -9,6 +9,7 @@ import { withTech, type ProfileData } from "./profile";
 
 const text = (max: number) => z.string().trim().max(max);
 const bullets = z.array(text(1000)).max(15);
+const tech = text(300).default("").transform(techOnce);
 
 /** Older resumes have one flat list of skills: it becomes a group without a name. */
 const skillGroups = z.preprocess(
@@ -22,8 +23,8 @@ export const resumeSchema = z.object({
   contact: contactSchema,
   headline: text(300),
   summary: text(3000),
-  experience: z.array(z.object({ role: text(300), company: text(300), location: text(300), start: text(300), end: text(300), tech: text(300).default(""), bullets })).max(40),
-  projects: z.array(z.preprocess(withTech, z.object({ name: text(300), url: text(300), tech: text(300).default(""), bullets }))).max(40),
+  experience: z.array(z.object({ role: text(300), company: text(300), location: text(300), start: text(300), end: text(300), tech, bullets })).max(40),
+  projects: z.array(z.preprocess(withTech, z.object({ name: text(300), url: text(300), tech, bullets }))).max(40),
   education: z.array(z.object({ degree: text(300), school: text(300), start: text(300), end: text(300), notes: text(300) })).max(20),
   certifications: z.array(z.object({ name: text(300), issuer: text(300), date: text(300), url: text(300).default("") })).max(40),
   skills: skillGroups,
