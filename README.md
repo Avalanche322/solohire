@@ -2,6 +2,8 @@
 
 # SoloHire
 
+[![CI](https://github.com/Avalanche322/solohire/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Avalanche322/solohire/actions/workflows/ci.yml)
+
 A job-search app for one person, running on your own computer. It collects postings from four job sites, shows how well your profile fits each one, writes a resume and a cover letter for it with Claude, and follows every application from draft to offer.
 
 <picture>
@@ -148,6 +150,8 @@ docker compose --env-file .env.local exec -T db pg_restore -U jobdesk -d jobdesk
 | `npm run check:scoring -- haiku` | scores three collected postings against an invented profile and saves nothing |
 | `npm run check:writing -- sonnet` | writes a resume and a letter from an invented profile and saves nothing |
 | `npm run db:backup` | writes a database dump to `backups/` |
+
+GitHub Actions runs lint, types, the build and both sets of tests on every pull request and every push to `main`, without any keys.
 
 ## Where things are
 

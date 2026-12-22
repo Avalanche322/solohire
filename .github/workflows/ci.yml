@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request stops the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# No secrets: the tests use an invented Claude and never ask the job sites.
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  code:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres: &postgres
+        image: postgres:17
+        env:
+          POSTGRES_USER: jobdesk
+          POSTGRES_PASSWORD: jobdesk
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U jobdesk" --health-interval 2s --health-timeout 5s --health-retries 15
+    env: &database
+      TEST_DATABASE_URL: postgresql://jobdesk:jobdesk@127.0.0.1:5432/jobdesk_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # PDFs are printed with the Google Chrome that the runner comes with.
+      - run: npm test
+
+  browser:
+    name: Build and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres: *postgres
+    env: *database
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
+      # Screenshots and traces of what failed; everything in them is made up.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
