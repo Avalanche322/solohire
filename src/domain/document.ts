@@ -54,7 +54,7 @@ export const letterDraftSchema = z.object({ paragraphs: z.array(z.string()).min(
 
 // What the model answers with when asked to change a document: null leaves a part as it is.
 
-const reply = z.string().describe("One to three short sentences to the candidate: what you changed, or why you didn't");
+const reply = z.string().describe("To a request for a change: one to three short sentences on what you changed, or why you didn't. To a question: the full answer");
 export const resumeChangesSchema = z.object({
   reply,
   headline: z.string().nullable(),

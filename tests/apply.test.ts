@@ -157,6 +157,14 @@ describe("the chat about a resume", () => {
     expect((await messages(id)).map((message) => message.versionId)).toEqual([null, null, null, null]);
   });
 
+  it("keeps a long answer to the employer's questions whole and leaves the resume alone", async () => {
+    const id = await writeResume();
+    const reply = "1. Yes, I built it at Example Pay.\n\n2. I lead 4 engineers.\n\nAdd yourself: 1, what was hard.";
+    await ask(id, "1. Have you built payments?\n2. Do you lead people?", { ...SAME, reply });
+    expect((await messages(id)).at(-1)).toMatchObject({ role: "CLAUDE", text: reply, versionId: null });
+    expect(await versions(id)).toHaveLength(1);
+  });
+
   it("keeps the request after a failure, so it can be tried again", async () => {
     const id = await writeResume();
     ai.next = [new Error("Claude didn't answer.")];
@@ -173,7 +181,7 @@ describe("the chat about a resume", () => {
   it("takes neither an empty message nor one sent while Claude is busy", async () => {
     const id = await writeResume();
     expect((await sendMessage(id, "  ")).error).toMatch(/Write what/);
-    expect((await sendMessage(id, "x".repeat(2001))).error).toMatch(/2,000/);
+    expect((await sendMessage(id, "x".repeat(4001))).error).toMatch(/4,000/);
     await db.job.create({ data: { type: "write-document", lane: "held", key: `write:${postingId}:RESUME`, payload: {}, status: "RUNNING" } });
     expect((await sendMessage(id, "Shorter")).error).toMatch(/still working/);
     expect(await messages(id)).toEqual([]);

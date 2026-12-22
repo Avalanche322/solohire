@@ -25,7 +25,7 @@ const TIPS = {
   letter: ["Make it shorter", "Make it less formal", "Say more clearly why I fit", "Rewrite the opening", "Fix the grammar"],
 } as const;
 
-/** Requests to Claude about one document; every answer that changes it makes a new version. */
+/** Requests to Claude about one document, and questions about its job; every answer that changes the document makes a new version. */
 export function Chat({ documentId, name, messages, busy, status, error }: Props) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,9 +59,9 @@ export function Chat({ documentId, name, messages, busy, status, error }: Props)
 
   return (
     <Card className="gap-0 overflow-hidden py-0 lg:h-full">
-      <h2 className="border-b px-4 py-3 font-medium">Ask Claude to change the {name}</h2>
+      <h2 className="border-b px-4 py-3 font-medium">Ask Claude about the job or the {name}</h2>
       <div ref={log} role="log" aria-label={`Chat about the ${name}`} tabIndex={0} className="relative min-h-40 flex-1 space-y-3 overflow-y-auto p-4 text-sm max-lg:max-h-96">
-        {messages.length === 0 && <p className="text-muted-foreground">Pick a request or write your own. Claude uses only facts from your profile. Each message is one request to your Claude plan.</p>}
+        {messages.length === 0 && <p className="text-muted-foreground">Ask for a change, or paste a question from the employer to get an answer from your experience. Claude uses only facts from your profile. Each message is one request to your Claude plan.</p>}
         {messages.map((message) => (
           <div key={message.id} className={message.mine ? "ml-8 rounded-lg bg-accent px-3 py-2 text-accent-foreground" : "mr-4"}>
             <span className="sr-only">{message.mine ? "You: " : "Claude: "}</span>
@@ -87,8 +87,8 @@ export function Chat({ documentId, name, messages, busy, status, error }: Props)
       <form className="space-y-2 border-t p-3" onSubmit={(event) => { event.preventDefault(); send(); }}>
         <Textarea
           ref={box}
-          aria-label={`What to change in the ${name}`} className="max-h-40 min-h-16" maxLength={2000} value={text} disabled={!documentId}
-          placeholder={documentId ? "What should change?" : "You can ask for changes once it’s written."}
+          aria-label={`A change to the ${name}, or a question about the job`} className="max-h-40 min-h-16" maxLength={4000} value={text} disabled={!documentId}
+          placeholder={documentId ? "A change, or a question about this job" : "You can ask for changes once it’s written."}
           onChange={(event) => { setText(event.target.value); setProblem(null); }}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }}
         />

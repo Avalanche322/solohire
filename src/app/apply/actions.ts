@@ -31,7 +31,7 @@ export async function apply(postingId: string): Promise<void> {
   redirect(`/apply/${id}`);
 }
 
-const textSchema = z.string().trim().min(1, "Write what to change.").max(2000, "Keep it under 2,000 characters.");
+const textSchema = z.string().trim().min(1, "Write what to change or ask.").max(4000, "Keep it under 4,000 characters.");
 
 /** Adds a request to a document's chat and has Claude answer it. */
 export async function sendMessage(documentId: string, value: string): Promise<{ error: string | null }> {

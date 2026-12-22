@@ -120,7 +120,7 @@ Nothing is scored by itself: press "Score this posting", or "Score 20 newest" fo
 - A job's dates and the languages can be changed by hand too, for one resume only.
 - A resume can't be downloaded while one of its jobs has no points.
 - The apply page lists numbers, names and technologies that aren't in your profile. It can't judge what a sentence means, so read the text before you send it.
-- In the chat beside a document you can ask Claude to change it. Parts you don't ask about stay word for word, your own edits included, and new resume points have to name facts of the same job too. Each message is one request to your Claude plan.
+- In the chat beside a document you can ask Claude to change it, or ask about the job: paste a question from an application form and it writes an answer from your profile, and says what only you can add. Parts you don't ask about stay word for word, your own edits included, and new resume points have to name facts of the same job too. Each message is one request to your Claude plan.
 - Every change is a new version, and any earlier one can be restored.
 
 ## Applications

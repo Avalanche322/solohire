@@ -14,14 +14,25 @@ import type { AiProvider } from "./provider";
 import { loadSettings, providerFor } from "./settings";
 import { HONEST, TECH_ONCE, request, type ForPosting } from "./write";
 
-// Changing a document on the user's request in its chat, from the profile's facts only.
+// The chat beside a document: it changes the document on request and answers questions about the
+// job, both from the profile's facts only.
 
 /** How much of the talk before the newest request is sent along. */
 const TALK = 10;
 
 const COMMON = `The last message in <chat> is the request to answer; the ones before it give it context. Do what it asks and nothing more: every part it doesn't touch is null, which keeps it word for word.
-If it asks for something the profile doesn't show, don't write it. Say in "reply" that it isn't in the profile and can be added there first. If it only asks a question, answer it and leave every part null.
-"reply" is in the language of the request, addresses the candidate as "you", and claims only changes you made.`;
+If it asks for something the profile doesn't show, don't write it. Say in "reply" that it isn't in the profile and can be added there first.
+When you change something, "reply" is in the language of the request, addresses the candidate as "you", and claims only changes you made.
+
+The message may ask a question instead. Then every part is null and "reply" is the answer alone: don't say that the document is unchanged or that this is a question. There are two kinds:
+1. A question from the employer that the candidate has to answer, as in an application form or an interview ("Have you ever ...?", "What's your experience with ...?"). Write the answer for them to send as it is:
+- In the first person, as the candidate, in the language the employer's question is in, also when the candidate's own words around it are in another. Follow the language, length or tone the candidate asks for.
+- Answer what is asked, straight away, then show it with one or two concrete examples from the profile: where, what they did, and the result with its number when the profile has one. Choose the experience closest to this posting. 3 to 6 sentences for an open question, 1 or 2 for a yes/no or a number.
+- Several questions get an answer each, under its number, with an empty line between them.
+- If the profile shows only something close, answer with that and claim no more than it shows. If it shows nothing, write no answer to that question and say so in the note.
+- Add nothing the profile doesn't state, such as a challenge, a trade-off, a motive ("I kept it small on purpose") or how it turned out. When the question asks for such a thing, end with a note after an empty line, to the candidate and in the language of their own words (or of the question when there are none): "Add yourself:" in that language, then what only they know, by question number. Without such gaps there is no note.
+2. The candidate's own question about the job, their fit, the company or what to say or ask. Answer it to them as "you", in their language, from the posting and the profile, in as many sentences as it needs. For what neither says, such as usual pay on the market, you may give what is generally known, called an estimate.
+"reply" is plain text without markdown. These rules on its language go before any other; the document itself stays in English.`;
 
 const RESUME = `You change a candidate's resume, tailored to a job posting, as the candidate asks.
 - "headline": the profile's headline, or a job title the candidate has held. Nothing added to it.
@@ -32,6 +43,7 @@ const RESUME = `You change a candidate's resume, tailored to a job posting, as t
 - "skills": when they change, numbers of every skill the resume should show, the most relevant first.
 - A job's dates and the languages can't be changed here: if asked, say that they are changed by hand under Edit.
 - Employers, education, certificates and contact details come from the profile and can't be changed here; say so if asked.
+${TECH_ONCE} This holds for the points you write; ones the request doesn't touch stay as they are.
 ${COMMON}
 ${HONEST}`;
 
@@ -43,7 +55,6 @@ const LETTER = `You change the body of a candidate's cover letter for a job post
 ${COMMON}
 ${HONEST}`;
 
-${TECH_ONCE} This holds for the points you write; ones the request doesn't touch stay as they are.
 type Message = { role: "USER" | "CLAUDE"; text: string };
 
 /** Without the contact details: a model doesn't need them. */
