@@ -21,6 +21,12 @@ import { Quotas, QuotasLoading } from "./quotas";
 export const metadata: Metadata = { title: "Searches" };
 export const dynamic = "force-dynamic";
 
+/** "120 postings found, 14 duplicates" */
+function foundText(jobs: number, postings: number): string {
+  const copies = postings - jobs;
+  return `${jobs} ${jobs === 1 ? "posting" : "postings"} found${copies > 0 ? `, ${copies} ${copies === 1 ? "duplicate" : "duplicates"}` : ""}`;
+}
+
 export default async function SearchesPage() {
   const [searches, jobs, settings] = await Promise.all([
     db.savedSearch.findMany({ orderBy: { createdAt: "asc" }, include: { _count: { select: { postings: true } } } }),
@@ -28,6 +34,8 @@ export default async function SearchesPage() {
     loadSettings(),
   ]);
   const runs = await db.sourceRun.findMany({ where: { searchId: { in: searches.map((search) => search.id) }, finishedAt: { not: null } }, orderBy: { startedAt: "desc" }, distinct: ["searchId", "source"] });
+  // A job counts once, however many times it was posted.
+  const jobsFound = new Map(await Promise.all(searches.map(async ({ id }) => [id, (await db.posting.groupBy({ by: ["groupKey"], where: { searches: { some: { id } } } })).length] as const)));
   const locked = lockedSources();
   const active = new Set(jobs.map((job) => job.key));
 
@@ -49,7 +57,7 @@ export default async function SearchesPage() {
             <div>
               <h2 className="font-medium"><Link className="hover:underline" href={`/jobs?search=${search.id}`}>{search.name}</Link>{!search.enabled && <Badge variant="outline" className="ml-2 align-middle">Paused</Badge>}</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">{[search.titles.join(", ") || "No job titles yet: edit the search to add them", search.remoteOnly && "remote only", search.cities.join(", "), search.excludeWords.length > 0 && `without ${search.excludeWords.join(", ")}`, search.excludeCompanies.length > 0 && `not from ${search.excludeCompanies.join(", ")}`, search.languages.length > 0 && `in ${search.languages.map((code) => LANGUAGES[code as Language] ?? code).join(" or ")}`, search.excludeLanguages.length > 0 && `not in ${search.excludeLanguages.map((code) => LANGUAGES[code as Language] ?? code).join(", ")}`].filter(Boolean).join(" · ")}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{search._count.postings} {search._count.postings === 1 ? "posting" : "postings"} found</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{foundText(jobsFound.get(search.id) ?? 0, search._count.postings)}</p>
             </div>
             <div className="flex gap-2">
               <form action={setEnabled.bind(null, search.id, !search.enabled)}><Button variant="outline">{search.enabled ? "Pause" : "Resume"}</Button></form>
@@ -80,7 +88,7 @@ export default async function SearchesPage() {
                     return (
                       <li key={source} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-2.5">
                         <span className="w-full sm:w-72">{SOURCE_LABELS[source]}<span className="block text-xs text-muted-foreground">{own.filter(Boolean).join(" · ")}</span></span>
-                        <span className="text-muted-foreground tabular-nums">{noKey ? `Needs ${KEY_NAMES[source]}` : busy ? "Checking…" : run ? `${timeText(run.startedAt)}: ${run.found} found, ${run.added} new` : "Not checked yet"}</span>
+                        <span className="text-muted-foreground tabular-nums">{noKey ? `Needs ${KEY_NAMES[source]}` : busy ? "Checking…" : run ? `${timeText(run.startedAt)}: ${run.found} found, ${run.added} new${run.duplicates === null ? "" : `, ${run.duplicates} ${run.duplicates === 1 ? "duplicate" : "duplicates"}`}` : "Not checked yet"}</span>
                         {paid && !noKey && <form className="ml-auto" action={runNow.bind(null, search.id, source)}><Button size="sm" variant="outline" disabled={busy}>Check {SOURCE_LABELS[source]}</Button></form>}
                         {!busy && run?.error && <span className="basis-full text-destructive">{run.error}</span>}
                         {!busy && run?.warning && <span className="basis-full text-warning">{run.warning}</span>}

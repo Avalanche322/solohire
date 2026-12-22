@@ -22,13 +22,14 @@ export function sameText(a: string, b: string): boolean {
 /** The different words of a description, for comparing one with many. */
 export const wordsOf = (text: string) => new Set(normal(text).split(" "));
 
-export function sameWords(one: Set<string>, two: Set<string>): boolean {
+/** `least` is the share of all their different words that both have to have. */
+export function sameWords(one: Set<string>, two: Set<string>, least = 0.95): boolean {
   if (one.size < 30 || two.size < 30) return false;
   // Sets this unlike in size can't share enough.
-  if (Math.min(one.size, two.size) < 0.95 * Math.max(one.size, two.size)) return false;
+  if (Math.min(one.size, two.size) < least * Math.max(one.size, two.size)) return false;
   let shared = 0;
   for (const word of one) if (two.has(word)) shared++;
-  return shared / (one.size + two.size - shared) >= 0.95;
+  return shared / (one.size + two.size - shared) >= least;
 }
 
 type Comparable = { company: string; title: string; cities: string[]; remote: boolean | null };

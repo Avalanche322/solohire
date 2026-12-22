@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { reviseKey, reviseSoon } from "@/ai/revise";
-import { scoreSoon } from "@/ai/score";
+import { borrowScore, scoreSoon } from "@/ai/score";
 import { writeKey, writeSoon } from "@/ai/write";
 import { startFor } from "@/applications/store";
 import { db } from "@/db/client";
@@ -19,6 +19,7 @@ const KINDS = ["RESUME", "LETTER"] as const;
 export async function apply(postingId: string): Promise<void> {
   const id = idSchema.parse(postingId);
   await startFor(id);
+  await borrowScore(id);
   const [posting, profile, profileRow] = await Promise.all([
     db.posting.findUniqueOrThrow({ where: { id }, select: { score: true, scoredAt: true, documents: { select: { kind: true } } } }),
     loadProfile(), db.profile.findUnique({ where: { id: 1 }, select: { updatedAt: true } }),

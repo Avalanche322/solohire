@@ -1,6 +1,6 @@
 import { expect, test } from "./test";
 
-import { addPosting, reset } from "./seed";
+import { addPosting, db, reset } from "./seed";
 
 test.beforeEach(reset);
 
@@ -56,6 +56,22 @@ test("a posting is saved, dismissed and moved back", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Move to inbox" })).toBeHidden();
   await tab("Inbox").click();
   await expect(inList).toBeVisible();
+});
+
+test("one job posted twice is one line, and applying takes both out of the inbox", async ({ page }) => {
+  const [first, second] = [await addPosting({ title: "Node Engineer", company: "Fabrikam", source: "DJINNI", daysAgo: 1 }), await addPosting({ title: "Node Engineer", company: "Fabrikam" })];
+  await db.posting.update({ where: { id: second }, data: { groupKey: "one-job", place: "Gdansk", cities: ["gdansk"] } });
+  await db.posting.update({ where: { id: first }, data: { groupKey: "one-job" } });
+  await page.goto("/jobs");
+  await expect(page.getByRole("status").filter({ hasText: /^1 posting$/ })).toBeVisible();
+  await page.getByRole("link", { name: /Node Engineer.*1 more of this job/ }).click();
+  await expect(page.getByRole("heading", { name: "The same job, posted 1 more time" })).toBeVisible();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(`/apply/${second}`);
+  await page.goto("/jobs");
+  await expect(page.getByRole("status").filter({ hasText: /^0 postings$/ })).toBeVisible();
+  await page.goto(`/jobs?status=SAVED&id=${first}`);
+  await expect(page.getByText("You already have an application for this job")).toBeVisible();
 });
 
 test("a posting is added by hand", async ({ page }) => {

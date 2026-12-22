@@ -30,11 +30,11 @@ export async function keepAnyway(id: string, keep: boolean): Promise<void> {
   revalidatePath("/jobs");
 }
 
-/** Moves a posting and, as the list shows them as one, the rest of its group that was beside it. One applied to moves only by itself. */
+/** Moves a posting with its whole group, as the list shows them as one. */
 export async function setStatus(id: string, status: PostingStatus): Promise<void> {
-  const posting = await db.posting.findUnique({ where: { id: z.string().parse(id) }, select: { id: true, groupKey: true, status: true } });
+  const posting = await db.posting.findUnique({ where: { id: z.string().parse(id) }, select: { groupKey: true } });
   if (!posting) return;
-  await db.posting.updateMany({ where: { OR: [{ id: posting.id }, { groupKey: posting.groupKey, status: posting.status, application: null }] }, data: { status: z.enum(PostingStatus).parse(status), seenAt: new Date(), ...(status === "INBOX" && { keepAnyway: true }) } });
+  await db.posting.updateMany({ where: { groupKey: posting.groupKey }, data: { status: z.enum(PostingStatus).parse(status), seenAt: new Date(), ...(status === "INBOX" && { keepAnyway: true }) } });
   revalidatePath("/jobs");
 }
 
@@ -85,7 +85,6 @@ export async function addPosting(_: AddState, form: FormData): Promise<AddState>
     }
   }
   const { id } = await savePosting("MANUAL", raw, null);
-  await db.posting.update({ where: { id }, data: { status: "SAVED", seenAt: new Date() } });
-  revalidatePath("/jobs");
+  await setStatus(id, "SAVED");
   redirect(`/jobs?status=SAVED&id=${id}`);
 }

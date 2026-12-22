@@ -40,6 +40,7 @@ export async function collect(searchId: string, source: SearchableSource, read: 
   const run = await db.sourceRun.create({ data: { searchId, source } });
 
   let added = 0;
+  let duplicates = 0;
   let requests = 0;
   const found = new Set<string>();
   const warnings: string[] = [];
@@ -73,7 +74,9 @@ export async function collect(searchId: string, source: SearchableSource, read: 
       warnings.push(...result.warnings);
       for (const posting of result.postings.filter((entry) => fits(entry.title))) {
         found.add(posting.externalId);
-        if ((await savePosting(source, posting, searchId)).added) added++;
+        const saved = await savePosting(source, posting, searchId);
+        if (saved.added) added++;
+        if (saved.duplicate) duplicates++;
       }
     }
   } catch (error) {
@@ -81,7 +84,7 @@ export async function collect(searchId: string, source: SearchableSource, read: 
   }
   await db.sourceRun.updateMany({
     where: { id: run.id },
-    data: { finishedAt: new Date(), ok: failure === null, error: failure, warning: warnings.join(" ").slice(0, 500) || null, found: found.size, added, requests },
+    data: { finishedAt: new Date(), ok: failure === null, error: failure, warning: warnings.join(" ").slice(0, 500) || null, found: found.size, added, duplicates, requests },
   });
   if (failure) throw new Error(failure);
   return { found: found.size, added };

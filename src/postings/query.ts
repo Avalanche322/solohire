@@ -85,20 +85,27 @@ function fitsRest(search: SearchFilters): Prisma.PostingWhereInput {
 /** How many postings one press of the button scores, so it can't use up the plan's limit at once. */
 export const SCORE_BATCH = 20;
 
-/** Shown postings without a score, or with one older than the profile, newest first. Of a group only the newest is scored. */
+type Member = { complete: boolean; scoredAt: Date | null; application: { id: string } | null };
+
+/** The posting that stands for its group: the one applied to, else the last one scored, else the first with its full text. */
+function faceOf<T extends Member>(members: T[]): T {
+  const scored = members.filter((one) => one.scoredAt).sort((a, b) => b.scoredAt!.getTime() - a.scoredAt!.getTime());
+  return members.find((one) => one.application) ?? scored[0] ?? members.find((one) => one.complete) ?? members[0];
+}
+
+/** One posting of each shown group without a score, or with one older than the profile, newest first. */
 export async function toScore(filters: Filters): Promise<string[]> {
   if (filters.status === "LEFT_OUT") return [];
-  const [{ where }, profile, jobs] = await Promise.all([
+  const [{ where }, profile, jobs, scored] = await Promise.all([
     whereFor(filters),
     db.profile.findUnique({ where: { id: 1 }, select: { updatedAt: true } }),
     db.job.findMany({ where: { type: { in: ["read-posting", "match-posting"] }, status: { in: ["QUEUED", "RUNNING"] } }, select: { key: true } }),
+    db.posting.findMany({ where: { scoredAt: { not: null } }, select: { groupKey: true, scoredAt: true } }),
   ]);
-  const waiting = jobs.flatMap((job) => job.key?.split(":")[1] ?? []);
-  const found = await db.posting.findMany({
-    where, orderBy: NEWEST, distinct: ["groupKey"], select: { id: true, scoredAt: true, score: true },
-  });
-  const due = found.filter((posting) => !waiting.includes(posting.id) && (posting.score === null || (profile && posting.scoredAt && posting.scoredAt < profile.updatedAt)));
-  return due.slice(0, SCORE_BATCH).map((posting) => posting.id);
+  const waiting = await db.posting.findMany({ where: { id: { in: jobs.flatMap((job) => job.key?.split(":")[1] ?? []) } }, select: { groupKey: true } });
+  const done = new Set([...waiting, ...scored.filter((one) => !profile || one.scoredAt! >= profile.updatedAt)].map((one) => one.groupKey));
+  const found = await db.posting.findMany({ where: { AND: [where, { groupKey: { notIn: [...done] } }] }, orderBy: NEWEST, select: { id: true, groupKey: true, complete: true, scoredAt: true, application: { select: { id: true } } } });
+  return [...Map.groupBy(found, (one) => one.groupKey).values()].slice(0, SCORE_BATCH).map((members) => faceOf(members).id);
 }
 
 /** Posted since a day; a posting that doesn't say counts from when it was found. */
@@ -154,14 +161,25 @@ async function whereFor(filters: Filters) {
 export const wordsOf = (searches: { id: string; excludeWords: string[] }[], filters: Filters) =>
   searches.filter((search) => !searches.some((entry) => entry.id === filters.search) || search.id === filters.search).flatMap((search) => search.excludeWords);
 
-/** The list, with each group's first posting standing for it and the others that pass the filters in `more`. */
+const CARD = { omit: { description: true, requirements: true, scoreLines: true }, include: { sources: true, mentions: true, searches: { select: { id: true, excludeWords: true } } } } satisfies Prisma.PostingDefaultArgs;
+
+/** The list, with one posting standing for each group and the others that pass the filters in `more`. */
 export async function listPostings(filters: Filters) {
   const { searches, where } = await whereFor(filters);
   const [groups, firsts] = await Promise.all([
     db.posting.groupBy({ by: ["groupKey"], where }),
-    db.posting.findMany({ where, orderBy: filters.sort ? [{ score: { sort: "desc", nulls: "last" } }, ...NEWEST] : NEWEST, take: filters.show, distinct: ["groupKey"], omit: { description: true, requirements: true, scoreLines: true }, include: { sources: true, mentions: true, searches: { select: { id: true, excludeWords: true } } } }),
+    db.posting.findMany({ where, orderBy: filters.sort ? [{ score: { sort: "desc", nulls: "last" } }, ...NEWEST] : NEWEST, take: filters.show, distinct: ["groupKey"], ...CARD }),
   ]);
-  const others = await db.posting.findMany({ where: { AND: [where, { groupKey: { in: firsts.map((posting) => posting.groupKey) }, id: { notIn: firsts.map((posting) => posting.id) } }] }, orderBy: NEWEST, select: { id: true, title: true, cities: true, groupKey: true } });
-  const postings = firsts.map((posting) => ({ ...posting, notes: notesFor(posting, wordsOf(posting.searches, filters)), more: others.filter((other) => other.groupKey === posting.groupKey) }));
+  const members = Map.groupBy(
+    await db.posting.findMany({ where: { AND: [where, { groupKey: { in: firsts.map((posting) => posting.groupKey) } }] }, orderBy: NEWEST, select: { id: true, title: true, cities: true, groupKey: true, complete: true, scoredAt: true, application: { select: { id: true } } } }),
+    (posting) => posting.groupKey,
+  );
+  // A group keeps the place of its first posting, whichever one stands for it.
+  const faces = firsts.map((first) => faceOf(members.get(first.groupKey) ?? [{ ...first, application: null }]).id);
+  const others = await db.posting.findMany({ where: { id: { in: faces.filter((id, at) => id !== firsts[at].id) } }, ...CARD });
+  const postings = firsts.map((first, at) => {
+    const posting = others.find((other) => other.id === faces[at]) ?? first;
+    return { ...posting, notes: notesFor(posting, wordsOf(posting.searches, filters)), more: (members.get(posting.groupKey) ?? []).filter((other) => other.id !== posting.id) };
+  });
   return { searches, total: groups.length, postings };
 }

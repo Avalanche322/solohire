@@ -4,11 +4,14 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { dailySlot, isDue } from "@/jobs/due";
 import { defineJob, enqueue, pump, recoverJobs, shortError } from "@/jobs/queue";
+import { borrowScore } from "@/ai/score";
 import { setStatus } from "@/app/jobs/actions";
+import { startFor } from "@/applications/store";
 import { moreText } from "@/postings/format";
-import { filtersSchema, listPostings } from "@/postings/query";
+import { filtersSchema, listPostings, toScore } from "@/postings/query";
 import { collect, keepFitting, requestsFor } from "@/sources/collect";
-import { fillTitleWords, groupAll, savePosting } from "@/sources/save";
+import { groupAll } from "@/sources/groups";
+import { fillTitleWords, savePosting } from "@/sources/save";
 import { SourceError, type RawPosting } from "@/sources/types";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -318,19 +321,90 @@ describe("postings with one description", () => {
     expect((await list()).total).toBe(1);
   });
 
-  it("are dismissed together, but one applied to stays", async () => {
+  const byId = (externalId: string) => db.posting.findFirstOrThrow({ where: { sources: { some: { externalId } } } });
+  const statuses = async () => (await db.posting.findMany({ orderBy: { createdAt: "asc" }, select: { status: true } })).map((row) => row.status);
+
+  it("move together, and applying to one takes the others out of the inbox", async () => {
     const search = await newSearch();
     await collect(search.id, "DJINNI", reads(...three));
-    const byTitle = async (title: string) => db.posting.findFirstOrThrow({ where: { title } });
-    await db.application.create({ data: { postingId: (await byTitle("Mid Node Developer")).id } });
-    await setStatus((await byTitle("Golang Developer")).id, "DISMISSED");
-    expect((await db.posting.findMany({ orderBy: { title: "asc" }, select: { status: true } })).map((row) => row.status)).toEqual(["DISMISSED", "INBOX", "DISMISSED"]);
+    const { id } = await byId("mid");
+    await startFor(id);
+    expect(await statuses()).toEqual(["SAVED", "SAVED", "SAVED"]);
+    expect([(await list()).total, await db.application.count()]).toEqual([0, 1]);
+    // The one applied to stands for them, though it isn't the newest.
+    expect(await list({ status: "SAVED" })).toMatchObject({ total: 1, postings: [{ id, more: [{ title: "Golang Developer" }, { title: "Senior Node Developer" }] }] });
+    await setStatus((await byId("golang")).id, "DISMISSED");
+    expect(await statuses()).toEqual(["DISMISSED", "DISMISSED", "DISMISSED"]);
+  });
+
+  it("count a copy as a duplicate, and it goes where its group is", async () => {
+    const search = await newSearch();
+    const run = async (...found: RawPosting[]) => { await collect(search.id, "DJINNI", reads(...found)); return db.sourceRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } }); };
+    expect(await run(three[0], three[1], posting({ externalId: "else", title: "Rust Developer" }))).toMatchObject({ found: 3, added: 2, duplicates: 1 });
+    await setStatus((await byId("mid")).id, "DISMISSED");
+    expect(await run(three[2], three[0])).toMatchObject({ found: 2, added: 0, duplicates: 1 });
+    expect(await byId("golang")).toMatchObject({ status: "DISMISSED", seenAt: expect.any(Date) });
+    expect((await list()).total).toBe(1);
+  });
+
+  it("may differ in a few words under one title, but not under two", async () => {
+    const search = await newSearch();
+    // 72 of 80 words the same: 82% of all their words.
+    const near = body().replace(/word7\d/g, (word) => (word < "word78" ? `${word}x` : word));
+    await collect(search.id, "DJINNI", reads(three[0], { ...three[0], externalId: "city", description: near }, { ...three[1], description: near.replace("word1 ", "one ") }));
+    const [mid, city, senior] = await Promise.all(["mid", "city", "senior"].map(byId));
+    expect(city.groupKey).toBe(mid.groupKey);
+    // The senior one is like the second, whose text it shares, so it's checked against that.
+    expect(senior.groupKey).toBe(mid.groupKey);
+    await collect(search.id, "DJINNI", reads(posting({ externalId: "far", title: "Lead Node Developer", description: body().replace(/word6\d/g, (word) => `${word}y`) }), posting({ externalId: "farther", title: "Mid Node Developer", description: body().replace(/word[2-5]\d/g, (word) => `${word}z`) })));
+    expect(new Set([(await byId("far")).groupKey, (await byId("farther")).groupKey, mid.groupKey]).size).toBe(3);
+  });
+
+  it("go by the title until the text is read, and part when it's another job's", async () => {
+    const search = await newSearch();
+    const bare = (externalId: string) => posting({ externalId, title: "Lead Developer", description: "", complete: false });
+    const other = Array.from({ length: 80 }, (_, at) => `other${at}`).join(" ");
+    await collect(search.id, "DJINNI", reads(bare("a"), bare("b"), bare("c")));
+    expect((await list()).total).toBe(1);
+    await collect(search.id, "DJINNI", reads({ ...bare("a"), description: body(), complete: true }));
+    expect((await list()).total).toBe(1);
+    await setStatus((await byId("a")).id, "DISMISSED");
+    // "b" turns out to be another job, so the dismissal wasn't about it; "c" is the same one.
+    await collect(search.id, "DJINNI", reads({ ...bare("b"), description: other, complete: true }, { ...bare("c"), description: body(), complete: true }));
+    expect([(await byId("a")).status, (await byId("b")).status, (await byId("c")).status]).toEqual(["DISMISSED", "INBOX", "DISMISSED"]);
+    expect(await byId("b")).toMatchObject({ seenAt: null });
+    // A title alone never dismisses a new one.
+    await collect(search.id, "DJINNI", reads({ ...bare("d"), title: "Mid Developer" }));
+    await setStatus((await byId("d")).id, "DISMISSED");
+    await collect(search.id, "DJINNI", reads({ ...bare("e"), title: "Mid Developer" }));
+    expect((await byId("e")).status).toBe("INBOX");
+  });
+
+  it("are scored once, and applying to a copy takes that score", async () => {
+    const search = await newSearch();
+    await collect(search.id, "DJINNI", reads(...three));
+    const { id } = await byId("mid");
+    expect(await toScore(filtersSchema.parse({}))).toEqual([(await byId("golang")).id]);
+    await db.posting.update({ where: { id }, data: { score: 80, scoredAt: new Date(), scoredBy: "Claude", scoreLines: [], requirements: [] } });
+    expect(await toScore(filtersSchema.parse({}))).toEqual([]);
+    expect((await list()).postings).toMatchObject([{ id, score: 80 }]);
+    await borrowScore((await byId("golang")).id);
+    expect(await byId("golang")).toMatchObject({ score: 80, scoredBy: "Claude", requirements: [] });
+  });
+
+  it("that were decided on apart before are settled: saved wins", async () => {
+    const search = await newSearch();
+    await collect(search.id, "DJINNI", reads(...three));
+    await db.posting.update({ where: { id: (await byId("mid")).id }, data: { status: "DISMISSED" } });
+    await db.posting.update({ where: { id: (await byId("senior")).id }, data: { status: "SAVED" } });
+    expect(await groupAll()).toBe(0);
+    expect(await statuses()).toEqual(["SAVED", "SAVED", "SAVED"]);
   });
 
   it("say what else is in the group", () => {
     const at = (title: string, ...cities: string[]) => ({ title, cities });
-    expect(moreText(at("Dev", "warsaw"), [at("Senior Dev", "warsaw"), at("senior dev"), at("Dev")])).toBe("3 more with this description: Senior Dev");
-    expect(moreText(at("Dev", "warsaw"), [at("Dev", "krakow"), at("dev", "nowy sacz")])).toBe("2 more with this description: Krakow, Nowy Sacz");
-    expect(moreText(at("Dev"), [at("Dev")])).toBe("1 more with this description");
+    expect(moreText(at("Dev", "warsaw"), [at("Senior Dev", "warsaw"), at("senior dev"), at("Dev")])).toBe("3 more of this job: Senior Dev");
+    expect(moreText(at("Dev", "warsaw"), [at("Dev", "krakow"), at("dev", "nowy sacz")])).toBe("2 more of this job: Krakow, Nowy Sacz");
+    expect(moreText(at("Dev"), [at("Dev")])).toBe("1 more of this job");
   });
 });

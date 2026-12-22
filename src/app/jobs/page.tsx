@@ -44,7 +44,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     toScore(filters),
     filters.id ? db.job.findFirst({ where: { key: { in: scoreKeys(filters.id) } }, orderBy: { createdAt: "desc" } }) : null,
   ]);
-  const group = open ? await db.posting.findMany({ where: { groupKey: open.groupKey, id: { not: open.id } }, orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], select: { id: true, title: true, place: true, remote: true, status: true, expiresAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, salaryApprox: true, sources: { select: { source: true } } } }) : [];
+  const group = open ? await db.posting.findMany({ where: { groupKey: open.groupKey, id: { not: open.id } }, orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], select: { id: true, title: true, place: true, remote: true, expiresAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, salaryApprox: true, sources: { select: { source: true } }, application: { select: { status: true } } } }) : [];
+  const applied = open?.application ? undefined : group.find((other) => other.application);
   const notes = open ? notesFor(open, wordsOf(open.searches, filters)) : [];
   // Only a posting still in the inbox, not applied to or added by hand, can be hidden by words.
   const ruled = open !== null && open.status === "INBOX" && !open.application && !open.sources.some((source) => source.source === "MANUAL");
@@ -126,6 +127,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                 {open.status !== "DISMISSED" && <form action={setStatus.bind(null, open.id, "DISMISSED")}><Button variant="outline">Dismiss</Button></form>}
                 {open.status !== "INBOX" && <form action={setStatus.bind(null, open.id, "INBOX")}><Button variant="outline">Move to inbox</Button></form>}
               </div>
+              {applied && <p className="mt-4 text-sm">You already have an application for this job: <Link className="link" href={`/apply/${applied.id}`}>{[applied.title, applied.place].filter(Boolean).join(", ")}</Link></p>}
               <ul className="mt-4 space-y-1 text-sm">
                 {open.sources.filter((source, index, all) => all.findIndex((entry) => entry.source === source.source) === index).map((source) => (
                   <li key={source.id}>

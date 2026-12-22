@@ -98,7 +98,10 @@ model SourceRun {
   finishedAt DateTime?
   ok         Boolean?
   found      Int         @default(0)
+  /// New jobs, so a group of new postings counts once.
   added      Int         @default(0)
+  /// New postings that were copies of one already here; null for runs before this was counted.
+  duplicates Int?
   /// What counts against a service's quota: postings for LinkedIn (a start counts as two) and Indeed.
   requests   Int         @default(0)
   warning    String?
@@ -136,7 +139,7 @@ model Posting {
   /// The title's words as src/sources/titles.ts spells them; empty until filled in.
   titleWords     String[]         @default([])
   companyKey     String
-  /// Shared by a company's postings with one description, also under other titles: the list shows them as one.
+  /// Shared by a company's postings of one job (src/sources/groups.ts): the list shows them as one and they move together.
   groupKey       String           @default(cuid())
   /// The user wants it whatever the left-out words say.
   keepAnyway     Boolean          @default(false)

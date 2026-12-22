@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { canScore, checkedSchema, checkQuotes, judgedFor, matchesSchema, profileLines, requirementsSchema, scoreOf, summaryOf, wishLines, type CheckedRequirement, type Judged, type Match, type Requirement, type SummaryDraft } from "@/domain/fit";
 import { loadProfile } from "@/domain/load-profile";
 import { defineJob, enqueue } from "@/jobs/queue";
+import { sameText } from "@/sources/dedupe";
 
 import { AI_LANE, MODELS, modelSchema } from "./models";
 import type { AiProvider } from "./provider";
@@ -101,6 +102,17 @@ const compareSoon = (job: Payload) => enqueue(matchPostingJob, job, { lane: AI_L
 
 export const scoreKeys = (postingId: string) => [`read:${postingId}`, `match:${postingId}`];
 export const SCORE_TYPES = ["read-posting", "match-posting"];
+
+/** Gives an unscored posting the newest score of its group, when their texts are one, so no copy is scored twice. */
+export async function borrowScore(postingId: string): Promise<void> {
+  const posting = await db.posting.findUnique({ where: { id: postingId }, select: { score: true, groupKey: true, description: true } });
+  if (!posting || posting.score !== null) return;
+  const scored = await db.posting.findMany({ where: { groupKey: posting.groupKey, score: { not: null } }, orderBy: { scoredAt: "desc" }, select: { description: true, requirements: true, score: true, scoreLines: true, scoreBreakdown: true, scoredAt: true, scoredBy: true } });
+  const from = scored.find((other) => sameText(other.description, posting.description));
+  if (!from) return;
+  const { requirements, score, scoreLines, scoreBreakdown, scoredAt, scoredBy } = from;
+  await db.posting.updateMany({ where: { id: postingId, score: null }, data: { requirements: requirements ?? undefined, score, scoreLines: scoreLines ?? undefined, scoreBreakdown: scoreBreakdown ?? undefined, scoredAt, scoredBy } });
+}
 
 /** Queues scoring; what a posting asks for is read again only when `again` is set. */
 export async function scoreSoon(postingId: string, { again = false } = {}): Promise<void> {

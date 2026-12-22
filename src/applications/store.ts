@@ -8,13 +8,14 @@ import { dayFrom, today } from "./status";
 
 const now = () => dayFrom(today())!;
 
-/** One per posting: a second start gives the first one back. */
+/** One per posting: a second start gives the first one back. The job's other postings are saved with it, so they leave the inbox. */
 export async function startFor(postingId: string): Promise<string> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`application:${postingId}`}))`;
     const known = await tx.application.findUnique({ where: { postingId }, select: { id: true } });
     if (known) return known.id;
-    await tx.posting.update({ where: { id: postingId }, data: { status: "SAVED", seenAt: new Date() } });
+    const { groupKey } = await tx.posting.findUniqueOrThrow({ where: { id: postingId }, select: { groupKey: true } });
+    await tx.posting.updateMany({ where: { groupKey }, data: { status: "SAVED", seenAt: new Date() } });
     return (await tx.application.create({ data: { postingId, events: { create: { status: "DRAFT", on: now() } } } })).id;
   });
 }
