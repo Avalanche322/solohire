@@ -141,6 +141,7 @@ docker compose --env-file .env.local exec -T db pg_restore -U jobdesk -d jobdesk
 | | |
 |---|---|
 | `npm test` | tests, in the separate `jobdesk_test` database |
+| `npm run test:e2e` | builds the app and clicks through it in Google Chrome, on port 3001 with a database of its own, an invented Claude and no requests to the job sites |
 | `npm run lint`, `npm run typecheck` | code checks |
 | `npm run test:live -- golang` | reads the real sites and saves nothing |
 | `npm run check:claude` | one small request to Claude |
@@ -156,6 +157,7 @@ docker compose --env-file .env.local exec -T db pg_restore -U jobdesk -d jobdesk
 - `src/domain`: the profile, the score and the fact check, without AI or network
 - `src/documents`: how a resume and a letter look, and their PDFs
 - `src/applications`: statuses, history, days and the dashboard's numbers
+- `e2e`: the tests in the browser, desktop only; `fake-claude.mjs` stands in for Claude
 - `src/components/ui`: shadcn/ui components; colors for both themes are in `src/app/globals.css`
 - `src/postings`: the list and its filters
 - `src/app`: screens

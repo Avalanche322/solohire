@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+
+import { addPosting, reset } from "./seed";
+
+test.beforeEach(reset);
+
+test("the filters narrow the list at once, and clear", async ({ page }) => {
+  await addPosting({ title: "React Developer", company: "Litware", source: "DOU", remote: true });
+  await addPosting({ title: "Node Engineer", company: "Proseware", source: "DJINNI" });
+  await addPosting({ title: "Web Engineer", company: "Tailspin", source: "LINKEDIN" });
+  await addPosting({ title: "Old Role", company: "Fabrikam", daysAgo: 20 });
+  await page.goto("/jobs");
+  const filters = page.getByRole("search");
+  await expect(filters.getByRole("status")).toHaveText("3 postings");
+  await expect(filters.getByRole("button", { name: "Clear filters" })).toBeHidden();
+
+  await filters.getByRole("searchbox", { name: "Search postings" }).fill("litware");
+  await expect(filters.getByRole("status")).toHaveText("1 posting");
+  await expect(page.getByRole("link", { name: /React Developer/ })).toBeVisible();
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(filters.getByRole("status")).toHaveText("3 postings");
+
+  await filters.getByRole("button", { name: "Sites: All sites" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "DOU" }).click();
+  await expect(filters.getByRole("status")).toHaveText("1 posting");
+  await page.getByRole("menuitemcheckbox", { name: "Djinni" }).click();
+  await expect(filters.getByRole("status")).toHaveText("2 postings");
+  await page.keyboard.press("Escape");
+  await filters.getByRole("checkbox", { name: "Remote" }).click();
+  await expect(filters.getByRole("status")).toHaveText("1 posting");
+  await page.reload();
+  await expect(filters.getByRole("button", { name: "Sites: DOU, Djinni" })).toBeVisible();
+  await expect(filters.getByRole("status")).toHaveText("1 posting");
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+
+  await filters.getByRole("combobox", { name: "Posted" }).click();
+  await page.getByRole("option", { name: "Posted any time" }).click();
+  await expect(filters.getByRole("status")).toHaveText("4 postings");
+});
+
+test("a posting is saved, dismissed and moved back", async ({ page }) => {
+  await addPosting({ title: "React Developer", company: "Litware" });
+  await page.goto("/jobs");
+  const tab = (name: string) => page.getByRole("link", { name, exact: true });
+  const inList = page.getByRole("listitem").getByRole("link", { name: /React Developer/ });
+  await inList.click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Move to inbox" })).toBeVisible();
+  await tab("Saved").click();
+  await inList.click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByRole("button", { name: "Dismiss" })).toBeHidden();
+  await tab("Dismissed").click();
+  await inList.click();
+  await page.getByRole("button", { name: "Move to inbox" }).click();
+  await expect(page.getByRole("button", { name: "Move to inbox" })).toBeHidden();
+  await tab("Inbox").click();
+  await expect(inList).toBeVisible();
+});
+
+test("a posting is added by hand", async ({ page }) => {
+  await page.goto("/jobs/add");
+  await page.getByLabel("Text of the posting").fill("We need someone who knows React and PostgreSQL.");
+  await page.getByRole("button", { name: "Add posting" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Add the job title." })).toBeVisible();
+  await expect(page.getByLabel("Text of the posting")).toHaveValue("We need someone who knows React and PostgreSQL.");
+  await page.getByLabel("Job title").fill("Web Engineer");
+  await page.getByLabel("Company").fill("Tailspin");
+  await page.getByRole("button", { name: "Add posting" }).click();
+  await expect(page.getByRole("heading", { name: "Web Engineer" })).toBeVisible();
+  await expect(page).toHaveURL(/status=SAVED/);
+});
