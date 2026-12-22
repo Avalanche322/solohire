@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { judgedFor, matchesSchema, checkQuotes, profileLines, requirementsSchema, scoreOf, wishLines, type CheckedRequirement, type Match } from "@/domain/fit";
+import { judgedFor, matchesSchema, checkQuotes, profileLines, requirementsSchema, scoreOf, summaryOf, wishLines, type CheckedRequirement, type Match } from "@/domain/fit";
 import { profileSchema } from "@/domain/profile";
 import { schemaForModel } from "@/ai/provider";
 
@@ -23,6 +23,15 @@ describe("the score", () => {
     expect(scoreOf([need("Go"), need("Cobol", "must", false)], [match(1, "yes"), match(2, "no", [])], ["Skill: Go"]).score).toBe(100);
     expect(() => scoreOf([need("Go", "must", false)], [match(1, "yes")], ["x"])).toThrow(/requirements/);
     expect(() => scoreOf([need("Go"), need("Rust")], [match(1, "yes"), match(1, "yes")], ["x"])).toThrow(/skipped/);
+  });
+});
+
+describe("the summary", () => {
+  it("keeps only strengths the profile shows and gaps it doesn't fill", () => {
+    const needs = [need("Go"), need("Kafka"), need("Rust"), need("Cobol", "must", false)];
+    const { lines } = scoreOf(needs, [match(1, "yes"), match(2, "partial"), match(3, "yes", [99]), match(4, "no", [])], ["Skill: Go"]);
+    const about = (...requirements: number[]) => requirements.map((requirement) => ({ requirement, text: ` ${needs[requirement - 1]?.text ?? "Nothing"} ` }));
+    expect(summaryOf(lines, { role: " Payments. ", strengths: about(1, 2, 3, 9), gaps: about(1, 2, 3, 4) })).toEqual({ role: "Payments.", strengths: ["Go", "Kafka"], gaps: ["Kafka", "Rust"] });
   });
 });
 

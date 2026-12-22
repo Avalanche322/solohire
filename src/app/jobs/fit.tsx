@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 
-import { breakdownSchema, PARTS, scoreLineSchema, type ScoreLine } from "@/domain/fit";
+import { breakdownSchema, PARTS, scoreLineSchema, type ScoreLine, type Summary } from "@/domain/fit";
 import type { Posting } from "@/generated/prisma/client";
 import { Button } from "@/components/ui/button";
 
@@ -27,6 +27,7 @@ export function Fit({ posting, ready, outdated, alone, job }: Props) {
       {job?.status === "FAILED" && <p role="alert" className="mt-1 text-sm text-destructive">{job.error}</p>}
       {lines && outdated && !busy && <p className="mt-1 text-sm text-warning">Your profile has changed since this score.</p>}
       {lines && !posting.complete && <p className="mt-1 text-sm text-warning">Only part of the posting was available, so requirements may be missing.</p>}
+      {breakdown?.summary && <InShort summary={breakdown.summary} />}
       {breakdown && (
         <ul className="mt-3 divide-y divide-border rounded-md border text-sm" aria-label="What the score is made of">
           {breakdown.parts.map((part) => (
@@ -51,6 +52,21 @@ export function Fit({ posting, ready, outdated, alone, job }: Props) {
         </>
       )}
     </section>
+  );
+}
+
+function InShort({ summary: { role, strengths, gaps } }: { summary: Summary }) {
+  const lists = [["Why you fit", strengths], ["What’s missing", gaps]] as const;
+  return (
+    <div className="mt-3 space-y-3 text-sm">
+      {role && <div><h3 className="font-medium">The role</h3><p className="mt-0.5">{role}</p></div>}
+      {lists.map(([title, points]) => points.length > 0 && (
+        <div key={title}>
+          <h3 className="font-medium">{title}</h3>
+          <ul className="mt-0.5 list-disc space-y-0.5 pl-5">{points.map((point) => <li key={point}>{point}</li>)}</ul>
+        </div>
+      ))}
+    </div>
   );
 }
 

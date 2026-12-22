@@ -55,6 +55,15 @@ describe("scoring a posting", () => {
     expect(answers.asked[1]).toContain("Title: Lead Go Developer");
   });
 
+  it("keeps a summary borne out by the comparison", async () => {
+    await saveProfile();
+    const id = await add();
+    const point = (requirement: number, text: string) => ({ requirement, text });
+    answers.next = [READ, { ...MATCH, summary: { role: "Payments in Go.", strengths: [point(1, "You know Go."), point(2, "You know Kafka.")], gaps: [point(2, "No Kafka.")] } }];
+    await scoreSoon(id); await idle();
+    expect((await db.posting.findUniqueOrThrow({ where: { id } })).scoreBreakdown).toMatchObject({ summary: { role: "Payments in Go.", strengths: ["You know Go."], gaps: ["No Kafka."] } });
+  });
+
   it("is due again when the profile changes, without reading the posting anew", async () => {
     await saveProfile();
     const id = await add();

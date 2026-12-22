@@ -110,6 +110,7 @@ A search can leave out words such as "Java" or "PHP". Any word hides postings th
 2. Claude compares the points with your profile and names the profile lines that show each one. A match without such a line counts as none.
 3. In the same step Claude judges the job's level and place against the job wishes in your profile (levels, ways of working, places).
 4. The app works out the score itself. Requirements give 70 points: required points weigh 3, nice-to-haves 1, a partial match counts half. Level and place give 15 each, and count only when your wishes say something about them. A missing required point caps the score at 69, two or more at 49; a level two steps off caps it at 69, a place you can't work in at 49.
+5. The comparison also gives a short summary: what the role is, up to three things in your profile that speak for you, and up to three that are missing. The app drops a strength the comparison didn't confirm and a gap your profile fills. Scores from before this have no summary until you press "Score again".
 
 Nothing is scored by itself: press "Score this posting", or "Score 20 newest" for the postings the list shows. When the Claude plan's limit is used up, scoring waits and goes on after the reset. The models are chosen in Settings.
 

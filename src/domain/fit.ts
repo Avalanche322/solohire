@@ -21,9 +21,15 @@ const LEVEL_VALUE: Record<(typeof LEVEL_FITS)[number], number | null> = { "far-b
 const PLACE_VALUE: Record<(typeof PLACE_FITS)[number], number | null> = { fits: 1, stretch: 0.5, cannot: 0, unclear: null };
 export type Judged = { level?: { fit: (typeof LEVEL_FITS)[number]; reason: string }; place?: { fit: (typeof PLACE_FITS)[number]; reason: string } };
 
+/** The short read above the score: what the job is, and what speaks for and against the candidate. */
+export const summarySchema = z.object({ role: z.string(), strengths: z.array(z.string()), gaps: z.array(z.string()) });
+export type Summary = z.output<typeof summarySchema>;
+
 export const breakdownSchema = z.object({
   parts: z.array(z.object({ id: z.enum(["requirements", "level", "place"]), points: z.number(), max: z.number(), reason: z.string() })),
   cap: z.object({ at: z.number(), reason: z.string() }).nullable(),
+  /** Missing in scores from before there was one. */
+  summary: summarySchema.optional(),
 });
 export type Breakdown = z.output<typeof breakdownSchema>;
 
@@ -38,6 +44,14 @@ export type Requirement = z.output<typeof requirementsSchema>["requirements"][nu
 export type CheckedRequirement = Requirement & { confirmed: boolean };
 export const checkedSchema = z.array(requirementsSchema.shape.requirements.element.extend({ confirmed: z.boolean() }));
 
+const summaryPoint = z.object({ requirement: z.number().int().describe("The number of the requirement it is about"), text: z.string().describe("At most 20 words") });
+const summaryDraftSchema = z.object({
+  role: z.string().describe("One or two short sentences"),
+  strengths: z.array(summaryPoint).max(3),
+  gaps: z.array(summaryPoint).max(3),
+});
+export type SummaryDraft = z.output<typeof summaryDraftSchema>;
+
 /** The answer's form for this many requirements, so none is left out. */
 export const matchesSchema = (count: number) =>
   z.object({
@@ -49,6 +63,8 @@ export const matchesSchema = (count: number) =>
     })).length(count),
     level: z.object({ fit: z.enum(LEVEL_FITS), reason: z.string().describe("One short sentence") }),
     place: z.object({ fit: z.enum(PLACE_FITS), reason: z.string().describe("One short sentence") }),
+    // Last, so it is written from the verdicts above.
+    summary: summaryDraftSchema,
   });
 export type Match = z.output<ReturnType<typeof matchesSchema>>["matches"][number];
 
@@ -163,4 +179,14 @@ export function scoreOf(requirements: CheckedRequirement[], matches: Match[], pr
   const cap = caps.reduce<{ at: number; reason: string } | null>((lowest, entry) => (!lowest || entry.at < lowest.at ? entry : lowest), null);
   const score = cap ? Math.min(uncapped, cap.at) : uncapped;
   return { score, lines, breakdown: { parts, cap: cap && uncapped > cap.at ? cap : null } };
+}
+
+/** Keeps only what the scored lines bear out: a strength the profile shows, a gap it doesn't fill. */
+export function summaryOf(lines: ScoreLine[], draft: SummaryDraft): Summary {
+  const kept = (points: SummaryDraft["strengths"], against: ScoreLine["verdict"]) =>
+    points.flatMap(({ requirement, text }) => {
+      const line = lines[requirement - 1];
+      return line?.confirmed && line.verdict !== against && text.trim() ? [text.trim()] : [];
+    });
+  return { role: draft.role.trim(), strengths: kept(draft.strengths, "no"), gaps: kept(draft.gaps, "yes") };
 }

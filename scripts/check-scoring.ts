@@ -9,7 +9,7 @@ async function main() {
   const { matchProfile, readRequirements } = await import("../src/ai/score");
   const { providerFor } = await import("../src/ai/settings");
   const { db } = await import("../src/db/client");
-  const { judgedFor, profileLines, scoreOf, wishLines } = await import("../src/domain/fit");
+  const { judgedFor, profileLines, scoreOf, summaryOf, wishLines } = await import("../src/domain/fit");
   const { profileSchema } = await import("../src/domain/profile");
   const { BOARDS } = await import("../src/sources/labels");
 
@@ -34,6 +34,10 @@ async function main() {
     const answer = await matchProfile(ai, requirements, lines, wishLines(profile), posting);
     const { score, lines: result, breakdown } = scoreOf(requirements, answer.matches, lines, judgedFor(profile, answer));
     console.log(`\n${source}: ${posting.title}: ${score} (${model}, ${((read - started) / 1000).toFixed(0)} s + ${((Date.now() - read) / 1000).toFixed(0)} s)`);
+    if (answer.summary) {
+      const { role, strengths, gaps } = summaryOf(result, answer.summary);
+      console.log([`  ${role}`, ...strengths.map((point) => `  + ${point}`), ...gaps.map((point) => `  - ${point}`)].join("\n"));
+    }
     for (const part of breakdown.parts) console.log(`  ${part.id} ${part.points}/${part.max}: ${part.reason}`);
     if (breakdown.cap) console.log(`  capped at ${breakdown.cap.at}: ${breakdown.cap.reason}`);
     for (const line of result) console.log(`  ${line.confirmed ? " " : "?"} ${line.kind} ${line.verdict.padEnd(7)} ${line.text} | ${line.reason} | ${line.evidence.join(" / ")}`);
