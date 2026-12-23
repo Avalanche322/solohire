@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { judgedFor, matchesSchema, checkQuotes, profileLines, requirementsSchema, scoreOf, summaryOf, wishLines, type CheckedRequirement, type Match } from "@/domain/fit";
+import { beforeCap, judgedFor, matchesSchema, checkQuotes, profileLines, requirementsSchema, scoreOf, summaryOf, wishLines, type CheckedRequirement, type Match } from "@/domain/fit";
 import { profileSchema } from "@/domain/profile";
 import { schemaForModel } from "@/ai/provider";
 
@@ -53,6 +53,10 @@ describe("level, place and caps", () => {
     const oneMissing = scoreOf(needs, [match(1, "yes"), match(2, "yes"), match(3, "no", []), match(4, "yes")], ["Skill: Go"]);
     expect(oneMissing.score).toBe(69);
     expect(oneMissing.breakdown.cap?.reason).toContain("“Rust” is required");
+    // What the page shows the score was lowered from; also when level or place doesn't count.
+    expect(beforeCap(oneMissing.breakdown)).toBeGreaterThan(oneMissing.score);
+    const parts = [{ id: "requirements" as const, points: 60.6, max: 70, reason: "" }, { id: "level" as const, points: 15, max: 15, reason: "" }, { id: "place" as const, points: 15, max: 15, reason: "" }];
+    expect([beforeCap({ parts }), beforeCap({ parts: parts.slice(0, 1) })]).toEqual([91, 87]);
     expect(scoreOf(needs, [match(1, "yes"), match(2, "no", []), match(3, "no", []), match(4, "yes")], ["Skill: Go"]).score).toBe(Math.min(49, Math.round((4 / 10) * 100)));
     expect(scoreOf(needs, [match(1, "yes"), match(2, "no", []), match(3, "no", []), match(4, "yes")], ["Skill: Go"]).breakdown.cap).toBeNull();
     const all = [match(1, "yes"), match(2, "yes"), match(3, "yes"), match(4, "yes")];

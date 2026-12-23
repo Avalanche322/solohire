@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 
-import { breakdownSchema, PARTS, scoreLineSchema, type ScoreLine, type Summary } from "@/domain/fit";
+import { beforeCap, breakdownSchema, PARTS, scoreLineSchema, type ScoreLine, type Summary } from "@/domain/fit";
 import type { Posting } from "@/generated/prisma/client";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +22,7 @@ export function Fit({ posting, ready, outdated, alone, job }: Props) {
         <h2 className="font-medium">{lines ? <>Fit: <span className="tabular-nums">{posting.score}</span> of 100</> : "Fit"}</h2>
         {ready && !busy && <form action={scorePosting.bind(null, posting.id)}><Button variant="outline">{lines ? "Score again" : "Score this posting"}</Button></form>}
       </div>
+      {breakdown?.cap && <p className="mt-1 text-sm text-warning">Lowered from {beforeCap(breakdown)} to {breakdown.cap.at}: {breakdown.cap.reason}</p>}
       {!ready && <p className="mt-1 text-sm text-muted-foreground">Scores compare a posting with your profile. <Link className="link" href="/profile">Fill in your profile</Link> first.</p>}
       {busy && <p role="status" className="mt-1 text-sm text-muted-foreground">{job.notBefore ? `${job.error} Scoring goes on by itself after that.` : "Scoring…"}</p>}
       {job?.status === "FAILED" && <p role="alert" className="mt-1 text-sm text-destructive">{job.error}</p>}
@@ -37,7 +38,13 @@ export function Fit({ posting, ready, outdated, alone, job }: Props) {
               <span className="col-span-2 sm:col-span-1">{part.reason}</span>
             </li>
           ))}
-          {breakdown.cap && <li className="px-3 py-2 text-warning">Capped at {breakdown.cap.at}: {breakdown.cap.reason}</li>}
+          {breakdown.cap && (
+            <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 sm:grid-cols-[6.5rem_3.5rem_minmax(0,1fr)]">
+              <span className="font-medium">Together</span>
+              <span className="tabular-nums whitespace-nowrap text-muted-foreground">{beforeCap(breakdown)} / 100</span>
+              <span className="col-span-2 text-warning sm:col-span-1">Lowered to {breakdown.cap.at}, the most a posting can get in this case.</span>
+            </li>
+          )}
         </ul>
       )}
       {lines && (
@@ -47,7 +54,7 @@ export function Fit({ posting, ready, outdated, alone, job }: Props) {
           <Group title="Not counted, because the posting’s text doesn’t seem to say so" lines={lines.filter((line) => !line.confirmed)} />
           <p className="mt-4 text-xs text-muted-foreground">
             Scored by {posting.scoredBy}. A required point weighs three times as much as a nice-to-have, and a partial match counts half.
-            {breakdown && <> Level and place count when your <Link className="link" href="/profile#wishes">job wishes</Link> say what you want. A missing required point caps the score at 69, two or more at 49.</>}
+            {breakdown && <> Level and place count when your <Link className="link" href="/profile#wishes">job wishes</Link> say what you want. With a required point missing the score can’t be over 69, with two or more not over 49.</>}
           </p>
         </>
       )}

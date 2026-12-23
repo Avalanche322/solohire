@@ -33,6 +33,12 @@ export const breakdownSchema = z.object({
 });
 export type Breakdown = z.output<typeof breakdownSchema>;
 
+/** What the parts come to out of 100, before any cap. */
+export function beforeCap({ parts }: Pick<Breakdown, "parts">): number {
+  const sum = (key: "points" | "max") => parts.reduce((total, part) => total + part[key], 0);
+  return Math.round((sum("points") / sum("max")) * 100);
+}
+
 export const requirementsSchema = z.object({
   requirements: z.array(z.object({
     quote: z.string().describe("The words of the posting this comes from, copied exactly, in the posting's language"),
