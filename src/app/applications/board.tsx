@@ -2,7 +2,7 @@
 
 import { EllipsisIcon } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 
 import { isShown, SHOWS, summary, type Show } from "@/applications/board";
 import { STATUS_LABELS, STATUSES } from "@/applications/status";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import type { ApplicationStatus } from "@/generated/prisma/enums";
 
 import { moveTo } from "./actions";
+import { useEdgeScroll } from "./edge-scroll";
 import { DOTS, StatusItems } from "./status-menu";
 
 export type BoardCard = {
@@ -29,6 +30,8 @@ export function Board({ cards }: { cards: BoardCard[] }) {
   const [over, setOver] = useState<ApplicationStatus | null>(null);
   const [show, setShow] = useState<Show>("all");
   const [search, setSearch] = useState("");
+  const columns = useRef<HTMLDivElement>(null);
+  const scrollAtEdges = useEdgeScroll(columns);
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const found = shown.filter((card) => words.every((word) => `${card.title} ${card.company}`.toLowerCase().includes(word)));
@@ -62,7 +65,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
         <p className="ml-auto text-sm text-muted-foreground max-lg:hidden">Drag a card to change its status</p>
       </div>
       <p role="status" className={words.length > 0 && found.length === 0 ? "text-sm text-muted-foreground" : "sr-only"}>{words.length > 0 && (found.length === 0 ? "No company or role matches this search." : `${found.length} found`)}</p>
-      <div className="relative grid gap-3 md:min-h-0 md:flex-1 md:auto-cols-[minmax(16rem,1fr)] md:grid-flow-col md:grid-rows-[minmax(0,1fr)] md:overflow-x-auto md:pb-2">
+      <div ref={columns} onDragStart={scrollAtEdges} className="relative grid gap-3 md:min-h-0 md:flex-1 md:auto-cols-[minmax(16rem,1fr)] md:grid-flow-col md:grid-rows-[minmax(0,1fr)] md:overflow-x-auto md:pb-2">
         {STATUSES.filter((status) => isShown(status, show)).map((status) => {
           const own = found.filter((card) => card.status === status);
           return (

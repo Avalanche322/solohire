@@ -29,7 +29,7 @@ Claude works only from the facts in your profile, and the app points out numbers
 
 ### Follows your applications
 
-Drag a card from draft to sent, interview and offer. Each application keeps its history, its reminder and the versions of the documents you sent.
+Drag a card from draft to sent, interview and offer; the board scrolls along at its sides. Each application keeps its history, its reminder and the versions of the documents you sent.
 
 ![The board of applications in columns: draft, sent, screening and interview](docs/screenshots/applications.webp)
 
