@@ -12,12 +12,17 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Filters } from "@/postings/query";
 
-import { cleared, hrefWith, isFiltered } from "./href";
+import { cleared, hrefWith, isFiltered, LAST_FILTERS, lastFilters } from "./href";
 
 type Options = (readonly [string, string])[];
 
 /** How long typing must pause before the list is searched. */
 const PAUSE_MS = 300;
+
+/** Keeps the filters for the next visit to Jobs. */
+function remember(filters: Filters) {
+  document.cookie = `${LAST_FILTERS}=${encodeURIComponent(lastFilters(filters))}; path=/; max-age=31536000; samesite=lax`;
+}
 
 /** The filters above the list. Each change applies at once; typing, after a short pause. */
 export function JobFilters({ filters, total, searches, sites, periods }: { filters: Filters; total: number; searches: Options; sites: Options; periods: Options }) {
@@ -37,6 +42,7 @@ export function JobFilters({ filters, total, searches, sites, periods }: { filte
 
   const go = (next: Filters, replace = false) => {
     setSent(next.q);
+    remember(next);
     start(() => {
       show(next);
       router[replace ? "replace" : "push"](hrefWith(next, {}), { scroll: false });

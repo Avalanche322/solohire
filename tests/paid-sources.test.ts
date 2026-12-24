@@ -121,12 +121,12 @@ describe("clearing the Jobs filters", () => {
   it("turns every filter off but keeps the tab and the order", () => {
     const filters = filtersSchema.parse({ q: "react", status: "SAVED", source: "INDEED", days: "1", remote: "1", sort: "fit", id: "p1", show: "100" });
     expect([isFiltered(filters), isFiltered(cleared(filters))]).toEqual([true, false]);
-    expect(hrefWith(cleared(filters), {})).toBe("/jobs?status=SAVED&sort=fit");
+    expect(hrefWith(cleared(filters), {})).toBe("/jobs?status=SAVED&days=7&sort=fit");
   });
 
   it("starts with the last 7 days and takes many sites", () => {
     const start = filtersSchema.parse({});
-    expect([start.days, start.source, isFiltered(start), hrefWith(start, {})]).toEqual(["7", [], false, "/jobs?status=INBOX"]);
+    expect([start.days, start.source, isFiltered(start), hrefWith(start, {})]).toEqual(["7", [], false, "/jobs?status=INBOX&days=7"]);
     const two = filtersSchema.parse({ source: ["DOU", "nope", "INDEED"], days: "all" });
     expect([two.source, isFiltered(two), hrefWith(two, {})]).toEqual([["DOU", "INDEED"], true, "/jobs?status=INBOX&source=DOU&source=INDEED&days=all"]);
   });

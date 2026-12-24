@@ -38,6 +38,63 @@ test("the filters narrow the list at once, and clear", async ({ page }) => {
   await expect(filters.getByRole("status")).toHaveText("4 postings");
 });
 
+test("the filters last chosen are still there after leaving Jobs", async ({ page }) => {
+  await addPosting({ title: "React Developer", company: "Litware", source: "DOU", remote: true });
+  const node = await addPosting({ title: "Node Engineer", company: "Proseware", source: "DJINNI" });
+  await addPosting({ title: "Old Role", company: "Fabrikam", source: "DOU", remote: true, daysAgo: 20 });
+  const search = await db.savedSearch.create({ data: { name: "Backend", titles: ["Node Engineer"] } });
+  await page.goto("/jobs");
+  const filters = page.getByRole("search");
+  const count = filters.getByRole("status");
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const comeBack = async () => {
+    await menu.getByRole("link", { name: "Applications" }).click();
+    await expect(page.getByRole("heading", { name: "Applications" })).toBeVisible();
+    await menu.getByRole("link", { name: "Jobs" }).click();
+  };
+  await filters.getByRole("checkbox", { name: "Remote" }).click();
+  await expect(count).toHaveText("1 posting");
+  await filters.getByRole("combobox", { name: "Posted" }).click();
+  await page.getByRole("option", { name: "Last 30 days" }).click();
+  await expect(count).toHaveText("2 postings");
+  await comeBack();
+  await expect(count).toHaveText("2 postings");
+  await expect(filters.getByRole("checkbox", { name: "Remote" })).toBeChecked();
+  await expect(filters.getByRole("combobox", { name: "Posted" })).toHaveText("Last 30 days");
+
+  // Back goes to what was there before, not to the last choice again.
+  await page.goBack();
+  await page.goBack();
+  await expect(count).toHaveText("2 postings");
+  await page.goBack();
+  await expect(count).toHaveText("1 posting");
+
+  // A link to a posting opens it, and one that names a filter is followed as it is.
+  await page.goto(`/jobs?id=${node}`);
+  await expect(page.getByRole("heading", { name: "Node Engineer" })).toBeVisible();
+  await expect(count).toHaveText("2 postings");
+  await page.goto("/jobs?days=7");
+  await expect(count).toHaveText("2 postings");
+  await expect(filters.getByRole("checkbox", { name: "Remote" })).not.toBeChecked();
+
+  // A search deleted since doesn't stay chosen.
+  await filters.getByRole("combobox", { name: "Saved search" }).click();
+  await page.getByRole("option", { name: "Backend" }).click();
+  await expect(count).toHaveText("0 postings");
+  await db.savedSearch.delete({ where: { id: search.id } });
+  await comeBack();
+  await expect(count).toHaveText("2 postings");
+  await expect(filters.getByRole("combobox", { name: "Saved search" })).toHaveText("All searches");
+
+  await filters.getByRole("checkbox", { name: "Remote" }).click();
+  await expect(count).toHaveText("1 posting");
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(count).toHaveText("2 postings");
+  await comeBack();
+  await expect(count).toHaveText("2 postings");
+  await expect(filters.getByRole("button", { name: "Clear filters" })).toBeHidden();
+});
+
 test("a posting is saved, dismissed and moved back", async ({ page }) => {
   await addPosting({ title: "React Developer", company: "Litware" });
   await page.goto("/jobs");

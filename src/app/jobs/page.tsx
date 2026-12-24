@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { OnOpen, Refresher } from "@/components/live";
 import { SCORE_TYPES, scoreKeys } from "@/ai/score";
@@ -10,7 +12,7 @@ import { PERIODS } from "@/applications/stats";
 import { STATUS_LABELS } from "@/applications/status";
 import { dayText, moreText, salaryText } from "@/postings/format";
 import { notesFor } from "@/postings/left-out";
-import { filtersSchema, listPostings, toScore, wordsOf } from "@/postings/query";
+import { filtersSchema, listPostings, toScore, wordsOf, type Filters } from "@/postings/query";
 import { SEARCHABLE, SOURCE_LABELS, type Searchable } from "@/sources/labels";
 import { Button } from "@/components/ui/button";
 import { LinkTabs } from "@/components/link-tabs";
@@ -22,7 +24,7 @@ import { cancelScoring, markSeen, scoreShown, setStatus } from "./actions";
 import { JobFilters } from "./filters";
 import { Fit } from "./fit";
 import { Group } from "./group";
-import { hrefWith } from "./href";
+import { hrefWith, LAST_FILTERS, namesFilters } from "./href";
 import { LeftOut } from "./left-out";
 
 export const metadata: Metadata = { title: "Jobs" };
@@ -32,8 +34,19 @@ const TABS = [["INBOX", "Inbox"], ["SAVED", "Saved"], ["DISMISSED", "Dismissed"]
 /** Whether a posting is past the end date its site gave. */
 const closed = (expiresAt: Date | null) => expiresAt !== null && expiresAt.getTime() < Date.now();
 
+/** The address with the filters last chosen; a search deleted since is left out. */
+async function withLast({ id, status, show }: Filters, last: string): Promise<string> {
+  const kept = new URLSearchParams(last);
+  const filters = filtersSchema.parse({ ...Object.fromEntries(kept), source: kept.getAll("source") });
+  const search = filters.search && (await db.savedSearch.count({ where: { id: filters.search } })) > 0 ? filters.search : undefined;
+  return hrefWith({ ...filters, id, status, show, search }, {});
+}
+
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
-  const filters = filtersSchema.parse(await searchParams);
+  const params = await searchParams;
+  const last = namesFilters(params) ? undefined : (await cookies()).get(LAST_FILTERS)?.value;
+  if (last) redirect(await withLast(filtersSchema.parse(params), last));
+  const filters = filtersSchema.parse(params);
   const [{ searches, total, postings }, open, working, scoring, profile, profileRow, unscored, scoreJob] = await Promise.all([
     listPostings(filters),
     filters.id ? db.posting.findUnique({ where: { id: filters.id }, include: { sources: { orderBy: { firstSeen: "asc" } }, searches: { select: { id: true, name: true, excludeWords: true } }, mentions: true, application: { select: { id: true, status: true } } } }) : null,
